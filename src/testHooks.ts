@@ -11,11 +11,12 @@ import type { Hud } from './scenes/ui/Hud';
 import type { World } from './scenes/World';
 import type { BathTool } from './scenes/activities/Bath';
 import type { BedtimeViewStatus } from './scenes/activities/Bedtime';
+import type { DressUpStatus } from './scenes/activities/DressUp';
 import { nightEndsAt } from './state/bedtime';
 import { systemClock } from './state/clock';
 import type { PlayKind, StationId, SwingId } from './state/playground';
 import type { BathStep } from './state/bath';
-import { CLOTHING_SLOTS, type ClothingSlot, type ItemId } from './state/clothes';
+import { CLOTHING_SLOTS, ITEM_IDS, type ClothingSlot, type ItemId } from './state/clothes';
 import type { FoodId } from './state/foods';
 import type { NeedKind } from './state/needs';
 import { forceNeed, needsTick } from './state/needsActions';
@@ -132,6 +133,17 @@ export interface GiraffeTestHooks {
   ballPoint(): Point | null;
   /** Plays the hat-tilt gag on a giraffe now (if she wears a hat). */
   forceHatTilt(id: GiraffeId): void;
+  // --- M7: dress-up --------------------------------------------------------------------
+  /** Who is at the shed, what hangs on each rack (visible items), and whether the racks sway. */
+  dressUpStatus(): DressUpStatus | null;
+  /** Page coordinates of an item hanging on its rack, or null if it isn't there. */
+  rackItemPoint(item: ItemId): Point | null;
+  /** Page coordinates of the middle of a rack (mommy-sized or baby-sized). */
+  rackPoint(size: GiraffeId): Point | null;
+  /** Page coordinates of a worn item that can be taken off at the shed right now, or null. */
+  dressUpWornPoint(id: GiraffeId, slot: ClothingSlot): Point | null;
+  /** Gives the player clothes (default: every item), as a reward would (M8). */
+  unlockClothes(items?: ItemId[]): void;
 }
 
 declare global {
@@ -296,5 +308,20 @@ export function installTestHooks(game: Phaser.Game): void {
       return b ? worldToPage(b) : null;
     },
     forceHatTilt: (id) => world()?.playground?.forceHatTilt(id),
+
+    dressUpStatus: () => world()?.dressUp?.status() ?? null,
+    rackItemPoint(item) {
+      const p = world()?.dressUp?.rackItemPoint(item);
+      return p ? worldToPage(p) : null;
+    },
+    rackPoint(size) {
+      const p = world()?.dressUp?.rackPoint(size);
+      return p ? worldToPage(p) : null;
+    },
+    dressUpWornPoint(id, slot) {
+      const p = world()?.dressUp?.wornItemPoint(id, slot);
+      return p ? worldToPage(p) : null;
+    },
+    unlockClothes: (items = [...ITEM_IDS]) => store.dispatch({ type: 'clothes/unlock', items }),
   };
 }

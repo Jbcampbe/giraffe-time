@@ -15,6 +15,7 @@
 import { markRinsed, redressFromPile, undressToPile } from './bath';
 import { startNight, switchLightsOn, tickNight } from './bedtime';
 import type { ClothingSlot, ItemId } from './clothes';
+import { takeOffToRack, unlockClothes, wearFromRack } from './dressUp';
 import {
   ACTIVITY_RESOLVES,
   addHurt,
@@ -64,7 +65,17 @@ export type Action =
   /** Bedtime: the barn switch turns the lights off; whoever is in the barn sleeps (see bedtime.ts). */
   | { type: 'bedtime/lightsOff'; now: number }
   /** Bedtime: the switch turns the lights back on early (dawn: sleepers' 'sleepy' is met). */
-  | { type: 'bedtime/lightsOn'; now: number; seed: number };
+  | { type: 'bedtime/lightsOn'; now: number; seed: number }
+  /**
+   * Dress-up (M7): giraffe `id` puts `item` on from its rack at the shed. The item in that slot goes
+   * back to its rack. Refused (no change) for a wrong-size item, an item that isn't on a rack, or a
+   * giraffe away from the shed (see dressUp.ts).
+   */
+  | { type: 'dressUp/wear'; id: GiraffeId; item: ItemId }
+  /** Dress-up (M7): giraffe `id` takes off the item in `slot`; it goes back to its rack (only at the shed). */
+  | { type: 'dressUp/takeOff'; id: GiraffeId; slot: ClothingSlot }
+  /** The player now owns `items` (they appear on the racks): rewards (M8), dev hooks. */
+  | { type: 'clothes/unlock'; items: ItemId[] };
 
 export type Listener = (state: GameState, prev: GameState, action: Action) => void;
 
@@ -160,6 +171,12 @@ export function reduce(state: GameState, action: Action): GameState {
       return startNight(state, action.now);
     case 'bedtime/lightsOn':
       return switchLightsOn(state, action.now, rngFromSeed(action.seed));
+    case 'dressUp/wear':
+      return wearFromRack(state, action.id, action.item);
+    case 'dressUp/takeOff':
+      return takeOffToRack(state, action.id, action.slot);
+    case 'clothes/unlock':
+      return unlockClothes(state, action.items);
     default: {
       // Exhaustiveness check: a new Action without a case is a type error here.
       const exhaustive: never = action;

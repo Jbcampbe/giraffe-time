@@ -12,6 +12,7 @@ import { isValidGiraffeSpot, nearestGroundSpot, walkDurationMs } from '../state/
 import { GAME_HEIGHT, WORLD_WIDTH } from '../tuning';
 import { Bath } from './activities/Bath';
 import { Bedtime } from './activities/Bedtime';
+import { DressUp } from './activities/DressUp';
 import { Feeding } from './activities/Feeding';
 import { Playground, stationOfZone } from './activities/Playground';
 import { CameraPan } from './CameraPan';
@@ -31,6 +32,7 @@ export class World extends Phaser.Scene {
   bath!: Bath;
   bedtime!: Bedtime;
   playground!: Playground;
+  dressUp!: DressUp;
   private draggables: Draggable[] = [];
 
   constructor() {
@@ -69,6 +71,7 @@ export class World extends Phaser.Scene {
     this.bath = new Bath(this, this.giraffes);
     this.bath.setPiles(state);
     this.playground = new Playground(this, this.giraffes);
+    this.dressUp = new DressUp(this, this.giraffes);
 
     // Start looking at mommy and the cart (so its handle isn't at the screen edge).
     const lookX = (this.giraffes.mommy.x + this.cart.x) / 2;

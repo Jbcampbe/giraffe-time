@@ -52,6 +52,12 @@ export const SOUNDS = {
   'ball.roll': { bus: 'sfx', files: [] },
   /** The hat-tilt gag: a little "boop" as the giraffe shakes its hat straight (M5). */
   'play.hatShake': { bus: 'sfx', files: [] },
+  /** Dress-up (M7): an item from the rack goes on (a soft swish + sparkle). */
+  'dressUp.wear': { bus: 'sfx', files: [] },
+  /** Dress-up (M7): an item goes back on its hook (a little hanger clink). */
+  'dressUp.takeOff': { bus: 'sfx', files: [] },
+  /** Dress-up (M7): gentle "doesn't fit" for a wrong-size item (never a harsh buzzer). */
+  'dressUp.nope': { bus: 'sfx', files: [] },
 } as const satisfies Record<string, SoundDef>;
 
 export type SoundName = keyof typeof SOUNDS;

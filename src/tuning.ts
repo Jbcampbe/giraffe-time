@@ -49,6 +49,8 @@ export const BATH_UNDRESS_DROP_DISTANCE = 90;
 export const BATH_REDRESS_DROP_MARGIN = 40;
 /** The fold animation before an item flies to the pile. */
 export const BATH_FOLD_MS = 360;
+/** Folded clothes on the pile are at most this wide (game px), so a big dress fits on the towel (M7). */
+export const BATH_PILE_ITEM_MAX_PX = 170;
 
 // --- Boo-boos -------------------------------------------------------------
 /** Chance of a boo-boo per tree-bark meal. */
@@ -177,3 +179,15 @@ export const BALL_ROLL_SPEED = 650;
 export const BALL_FETCH_DELAY_MS = 350;
 /** The hat-tilt gag: the hat slides, stays crooked for a beat, then a head shake fixes it. */
 export const HAT_TILT_HOLD_MS = 700;
+
+// --- Dress-up (shed, M7) ------------------------------------------------------
+/** A giraffe (or the cart she rides in) within this distance of the shed's center can be dressed. */
+export const DRESSUP_REACH_PX = 640;
+/** Each rack shows its clothes in a grid this many columns wide... */
+export const RACK_COLUMNS = 2;
+/** ...of square cells this big (game px; also the item's touch target, >= MIN_HIT_AREA_PX). */
+export const RACK_CELL_PX = 104;
+/** A rack item dropped within this distance of a giraffe's body counts as dropped on her. */
+export const DRESSUP_DROP_MARGIN = 40;
+/** A worn item dropped at least this far from its giraffe's body (game px) goes back to its rack. */
+export const DRESSUP_UNDRESS_DROP_DISTANCE = 90;

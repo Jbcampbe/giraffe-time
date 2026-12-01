@@ -102,3 +102,29 @@ Sometimes a hat slides sideways while playing and the giraffe shakes her head to
 - Changed / asked for:
 - Is one go enough to cure "bored", or should it take two? Are the swings easy to push?
 - Should a giraffe stay on the swing until picked up (now), or hop off by herself?
+
+## M7: Dress-up (shed)
+
+_To be filled by the designer._
+
+Try: take both giraffes to the pink shed with the bow on its roof (the far right of the world). Two
+clothes racks stand next to it: the one with the big giraffe face is mommy's, the one with the small
+face is the baby's. While a giraffe is at the shed, the clothes on the racks sway on their hooks.
+At first everything is being worn (the sun hats and bows), so drag mommy's bow off her and onto her
+rack (or just anywhere away from her): it hops onto its hook. Drag it back onto her and it goes on
+again (she glows while you hold something that fits her). Try mommy's bow on the baby: it wiggles,
+the baby shakes her head, and it hops back. The baby's rack doesn't take mommy's things either.
+In a dev build, run `__giraffe.unlockClothes()` to get every item (rewards will bring them one pair
+at a time in M8): polka-dot dresses, striped shirts (a shirt swaps a dress off: they share a spot),
+flower hats, sparkly shoes, bead necklaces and bead hats. Putting on a new hat sends the old one back
+to the rack. Clothes stay on everywhere (the bath still takes them off); reload: the outfits are still on.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- The racks start nearly empty (only the hat and bow each, and they're being worn). Should a few more
+  clothes be there from the start, or is earning them the fun part?
+- Should a dress and a shirt be wearable at the same time? Should putting on something give a
+  heart/giggle, or should dress-up stay a quiet free-play activity (it meets no need)?
+- Are the rack signs (big face / small face) clear enough to tell whose rack is whose?
