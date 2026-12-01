@@ -3,6 +3,7 @@
  * Scenes read state with getState()/subscribe() and change it only via dispatch().
  */
 import { createDefaultState, type GameState, type GiraffeId } from './schema';
+import { clampCartX, nearestGroundSpot } from './world';
 
 export type Action =
   /** Replace the whole state, e.g. after loading a save. */
@@ -11,7 +12,13 @@ export type Action =
   | { type: 'settings/setMuted'; muted: boolean }
   | { type: 'settings/setMusicVolume'; volume: number }
   | { type: 'settings/setSfxVolume'; volume: number }
-  | { type: 'giraffe/rename'; id: GiraffeId; name: string | null };
+  | { type: 'giraffe/rename'; id: GiraffeId; name: string | null }
+  /** The giraffe now stands at (x, y) on the ground (snapped onto the ground band); leaves the cart. */
+  | { type: 'giraffe/place'; id: GiraffeId; x: number; y: number }
+  /** The giraffe climbs into its cart seat. */
+  | { type: 'giraffe/enterCart'; id: GiraffeId }
+  /** The cart was pulled to x (clamped to the world); riders come along. */
+  | { type: 'cart/move'; x: number };
 
 export type Listener = (state: GameState, prev: GameState, action: Action) => void;
 
@@ -44,6 +51,25 @@ export function reduce(state: GameState, action: Action): GameState {
         ...state,
         giraffes: { ...state.giraffes, [action.id]: { ...state.giraffes[action.id], name } },
       };
+    }
+    case 'giraffe/place': {
+      const position = nearestGroundSpot({ x: action.x, y: action.y });
+      const g = state.giraffes[action.id];
+      if (!g.inCart && g.position.x === position.x && g.position.y === position.y) return state;
+      return {
+        ...state,
+        giraffes: { ...state.giraffes, [action.id]: { ...g, position, inCart: false } },
+      };
+    }
+    case 'giraffe/enterCart': {
+      const g = state.giraffes[action.id];
+      if (g.inCart) return state;
+      return { ...state, giraffes: { ...state.giraffes, [action.id]: { ...g, inCart: true } } };
+    }
+    case 'cart/move': {
+      const x = clampCartX(action.x);
+      if (x === state.cart.x) return state;
+      return { ...state, cart: { ...state.cart, x } };
     }
     default: {
       // Exhaustiveness check: a new Action without a case is a type error here.

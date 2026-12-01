@@ -33,7 +33,14 @@ Change requests from the designer go into the design doc first, then into code.
 - `src/state/persistence.ts`: idb-keyval with localStorage fallback, debounced autosave.
 - `src/audio/sfx.ts`: named sound map (`SOUNDS`), music/sfx buses, mute. Missing assets are no-ops;
   add files to a sound's `files` array to load it.
-- `src/scenes/`: `Boot → Preload → World`, with `ui/Hud` running in parallel on top.
+- `src/state/world.ts`: pure world geometry (ground band / drop validity, cart seats, edge auto-pan).
+- `src/world/places.ts`: the 6 places (x, width, station, food trees) and start positions; pure data.
+  `src/world/namePresets.ts`: preset names + picture ids for the name picker.
+- `src/entities/Draggable.ts`: the shared drag/drop helper (`new Draggable(scene, target, opts)`,
+  `registerDropZone(scene, zone)`). `Giraffe.ts` (layered rig, see `giraffeRig.ts` for how to swap in
+  final art), `Cart.ts` (two seats, handle pull).
+- `src/scenes/`: `Boot → Preload → World` (scrolling world, camera pan in `CameraPan.ts`, art in
+  `worldArt.ts`), `NamePicker` overlay above it, and `ui/Hud` on top of everything.
 - `src/testHooks.ts`: `window.__giraffe` (dev and e2e builds only) for Playwright.
 
 ## Commands

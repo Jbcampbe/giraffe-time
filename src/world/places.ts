@@ -1,0 +1,76 @@
+/**
+ * The six places in the world, in one data module so every milestone can find its station.
+ * Pure data: no Phaser imports (ESLint enforces this).
+ *
+ * World coordinates: x runs 0..WORLD_WIDTH left to right, y runs 0..GAME_HEIGHT top to bottom.
+ * Buildings stand on HORIZON_Y; giraffes walk on the ground band GROUND_MIN_Y..GROUND_MAX_Y.
+ */
+import { CART_MAX_X, CART_MIN_X, GROUND_MIN_Y, GROUND_MAX_Y } from '../tuning';
+
+export type PlaceId = 'barn' | 'savanna' | 'pond' | 'playground' | 'doctor' | 'shed';
+
+/** What happens at a place (matches the design doc). */
+export type PlaceActivity = 'sleep' | 'feed' | 'bath' | 'play' | 'doctor' | 'dressup';
+
+export interface Place {
+  id: PlaceId;
+  activity: PlaceActivity;
+  /** Center x of the place's building/scenery. */
+  x: number;
+  /** Rough width of the building/scenery (for drawing and "is the cart here?" checks). */
+  width: number;
+  /** Where giraffes stand to do the activity (on the ground band, in front of the building). */
+  station: { x: number; y: number };
+  /** Extra food trees (the playground has trees next to it that count as a food source). */
+  foodTrees?: readonly { x: number }[];
+}
+
+const STATION_Y = Math.round((GROUND_MIN_Y + GROUND_MAX_Y) / 2);
+
+export const PLACES: readonly Place[] = [
+  { id: 'barn', activity: 'sleep', x: 800, width: 620, station: { x: 800, y: STATION_Y } },
+  {
+    id: 'savanna',
+    activity: 'feed',
+    x: 2000,
+    width: 900,
+    station: { x: 2000, y: STATION_Y },
+    foodTrees: [{ x: 1720 }, { x: 2280 }],
+  },
+  { id: 'pond', activity: 'bath', x: 3200, width: 760, station: { x: 3200, y: STATION_Y } },
+  {
+    id: 'playground',
+    activity: 'play',
+    x: 4350,
+    width: 900,
+    station: { x: 4350, y: STATION_Y },
+    foodTrees: [{ x: 4960 }],
+  },
+  { id: 'doctor', activity: 'doctor', x: 5650, width: 520, station: { x: 5650, y: STATION_Y } },
+  { id: 'shed', activity: 'dressup', x: 6550, width: 460, station: { x: 6550, y: STATION_Y } },
+];
+
+export function placeById(id: PlaceId): Place {
+  const place = PLACES.find((p) => p.id === id);
+  if (!place) throw new Error(`Unknown place ${id}`);
+  return place;
+}
+
+/** The place whose center is nearest to world x. */
+export function nearestPlace(x: number): Place {
+  let best = PLACES[0]!;
+  for (const place of PLACES) if (Math.abs(place.x - x) < Math.abs(best.x - x)) best = place;
+  return best;
+}
+
+/** The place whose footprint contains world x, or null between places. */
+export function placeAt(x: number): Place | null {
+  return PLACES.find((p) => Math.abs(p.x - x) <= p.width / 2) ?? null;
+}
+
+/** Where the giraffes and cart start on a fresh save: in front of the barn, home. */
+export const START = {
+  mommy: { x: 1180, y: 930 },
+  baby: { x: 1400, y: 980 },
+  cartX: Math.min(CART_MAX_X, Math.max(CART_MIN_X, 1720)),
+} as const;

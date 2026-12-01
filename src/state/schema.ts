@@ -8,8 +8,10 @@
  *  4. add a test in tests/unit/schema.test.ts.
  */
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from '../tuning';
+import { START } from '../world/places';
+import { clampCartX, nearestGroundSpot } from './world';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export type GiraffeId = 'mommy' | 'baby';
 export const GIRAFFE_IDS: readonly GiraffeId[] = ['mommy', 'baby'];
@@ -24,18 +26,32 @@ export interface Settings {
 
 /**
  * Per-giraffe state. Later milestones add fields here, e.g.
- * position (M1), needs (M2), outfit slots (M7), boo-boo (M6).
+ * needs (M2), outfit slots (M7), boo-boo (M6).
  */
 export interface GiraffeState {
   /** null until the player has picked a name. */
   name: string | null;
+  /**
+   * Where the giraffe's feet stand in world coordinates (always on the ground band).
+   * While `inCart` is true the giraffe rides in its cart seat instead, and this keeps
+   * its last ground spot.
+   */
+  position: { x: number; y: number };
+  /** True while riding in the cart. */
+  inCart: boolean;
+}
+
+export interface CartState {
+  /** Center x of the cart in world coordinates (it always stands at CART_Y). */
+  x: number;
 }
 
 export interface GameState {
   version: typeof SAVE_VERSION;
   settings: Settings;
   giraffes: Record<GiraffeId, GiraffeState>;
-  // Later: inventory (foods, clothes), unlock progress, met-need counter, world/cart state.
+  cart: CartState;
+  // Later: inventory (foods, clothes), unlock progress, met-need counter.
 }
 
 export function createDefaultState(): GameState {
@@ -47,9 +63,10 @@ export function createDefaultState(): GameState {
       sfxVolume: DEFAULT_SFX_VOLUME,
     },
     giraffes: {
-      mommy: { name: null },
-      baby: { name: null },
+      mommy: { name: null, position: { ...START.mommy }, inCart: false },
+      baby: { name: null, position: { ...START.baby }, inCart: false },
     },
+    cart: { x: START.cartX },
   };
 }
 
@@ -62,8 +79,19 @@ export type Migration = (raw: RawSave) => RawSave;
 /** Keyed by the version the migration upgrades *from*. */
 export type MigrationChain = Readonly<Record<number, Migration>>;
 
-/** The real migration chain. Empty while SAVE_VERSION is 1. */
-export const MIGRATIONS: MigrationChain = {};
+/** The real migration chain. */
+export const MIGRATIONS: MigrationChain = {
+  /** v1 → v2 (M1): giraffes get a world position and an in-cart flag; the cart appears. */
+  1: (raw) => {
+    const giraffes = isRecord(raw.giraffes) ? raw.giraffes : {};
+    const upgrade = (id: GiraffeId): RawSave => ({
+      ...(isRecord(giraffes[id]) ? giraffes[id] : {}),
+      position: { ...START[id] },
+      inCart: false,
+    });
+    return { ...raw, giraffes: { ...giraffes, mommy: upgrade('mommy'), baby: upgrade('baby') }, cart: { x: START.cartX } };
+  },
+};
 
 function isRecord(value: unknown): value is RawSave {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -110,8 +138,14 @@ function normalize(raw: RawSave): GameState {
 
   const giraffeState = (id: GiraffeId): GiraffeState => {
     const g = isRecord(giraffes[id]) ? giraffes[id] : {};
-    return { name: normalizeName(g.name) };
+    const pos = isRecord(g.position) ? g.position : {};
+    const position =
+      typeof pos.x === 'number' && typeof pos.y === 'number'
+        ? nearestGroundSpot({ x: pos.x, y: pos.y })
+        : { ...defaults.giraffes[id].position };
+    return { name: normalizeName(g.name), position, inCart: g.inCart === true };
   };
+  const cart = isRecord(raw.cart) ? raw.cart : {};
 
   return {
     version: SAVE_VERSION,
@@ -124,6 +158,7 @@ function normalize(raw: RawSave): GameState {
       mommy: giraffeState('mommy'),
       baby: giraffeState('baby'),
     },
+    cart: { x: typeof cart.x === 'number' ? clampCartX(cart.x) : defaults.cart.x },
   };
 }
 

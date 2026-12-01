@@ -1,56 +1,112 @@
 import Phaser from 'phaser';
 import { app } from '../context';
-import { GAME_HEIGHT, GAME_WIDTH } from '../tuning';
+import { Cart } from '../entities/Cart';
+import { Draggable } from '../entities/Draggable';
+import { Giraffe } from '../entities/Giraffe';
+import { GIRAFFE_IDS, type GameState, type GiraffeId } from '../state/schema';
+import { isValidGiraffeSpot, nearestGroundSpot, walkDurationMs } from '../state/world';
+import { GAME_HEIGHT, WORLD_WIDTH } from '../tuning';
+import { CameraPan } from './CameraPan';
 import { SceneKeys } from './keys';
+import { drawWorld } from './worldArt';
 
 /**
- * The single big world. M0: a placeholder sky and ground.
- * Scenes render state and dispatch actions; they never decide outcomes.
+ * The single big world: wider than the screen; drag the background to pan.
+ * Scenes render state and dispatch actions; drop validity and seating come from
+ * the pure helpers in src/state/world.ts.
  */
 export class World extends Phaser.Scene {
+  giraffes!: Record<GiraffeId, Giraffe>;
+  cart!: Cart;
+  cameraPan!: CameraPan;
+  private draggables: Draggable[] = [];
+
   constructor() {
     super(SceneKeys.World);
   }
 
   create(): void {
-    this.drawPlaceholderBackground();
-    this.scene.launch(SceneKeys.Hud);
-    app().sfx.playMusic('music.day');
-  }
+    const { store, sfx } = app();
+    const state = store.getState();
 
-  private drawPlaceholderBackground(): void {
-    const g = this.add.graphics();
-    const horizon = GAME_HEIGHT * 0.68;
+    drawWorld(this);
+    this.cameras.main.setBounds(0, 0, WORLD_WIDTH, GAME_HEIGHT);
+    this.cameraPan = new CameraPan(this);
 
-    // Sky
-    g.fillGradientStyle(0x6ec6f0, 0x6ec6f0, 0xc8ecfb, 0xc8ecfb, 1);
-    g.fillRect(0, 0, GAME_WIDTH, horizon);
+    this.cart = new Cart(this, state.cart.x, {
+      onPullEnd: (x) => store.dispatch({ type: 'cart/move', x }),
+    });
 
-    // Sun
-    g.fillStyle(0xffe066, 1);
-    g.fillCircle(260, 200, 90);
-
-    // Clouds
-    g.fillStyle(0xffffff, 0.9);
-    for (const [cx, cy] of [
-      [700, 180],
-      [1300, 130],
-      [1650, 260],
-    ] as const) {
-      g.fillEllipse(cx, cy, 220, 80);
-      g.fillEllipse(cx + 70, cy - 25, 150, 80);
-      g.fillEllipse(cx - 60, cy - 15, 120, 60);
+    const make = (id: GiraffeId): Giraffe => {
+      const g = state.giraffes[id];
+      return new Giraffe(this, id, g.position.x, g.position.y).setDepth(g.position.y);
+    };
+    this.giraffes = { mommy: make('mommy'), baby: make('baby') };
+    for (const id of GIRAFFE_IDS) {
+      const giraffe = this.giraffes[id];
+      this.applyName(giraffe, state);
+      if (state.giraffes[id].inCart) this.cart.addRider(giraffe);
+      this.draggables.push(this.makeGiraffeDraggable(giraffe));
     }
 
-    // Distant hills
-    g.fillStyle(0x9bd16b, 1);
-    g.fillEllipse(400, horizon + 40, 1100, 260);
-    g.fillEllipse(1500, horizon + 50, 1300, 300);
+    // Start looking at mommy and the cart (so its handle isn't at the screen edge).
+    const lookX = (this.giraffes.mommy.x + this.cart.x) / 2;
+    this.cameras.main.centerOn(lookX, GAME_HEIGHT / 2);
 
-    // Ground
-    g.fillStyle(0xe8c872, 1);
-    g.fillRect(0, horizon, GAME_WIDTH, GAME_HEIGHT - horizon);
-    g.fillStyle(0xd9b45c, 1);
-    g.fillRect(0, horizon, GAME_WIDTH, 16);
+    const unsubscribe = store.subscribe((next, prev) => {
+      for (const id of GIRAFFE_IDS) {
+        if (next.giraffes[id].name !== prev.giraffes[id].name) this.applyName(this.giraffes[id], next);
+      }
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
+
+    this.scene.launch(SceneKeys.Hud);
+    if (GIRAFFE_IDS.some((id) => state.giraffes[id].name === null)) this.scene.launch(SceneKeys.NamePicker);
+    sfx.playMusic('music.day');
+  }
+
+  private applyName(giraffe: Giraffe, state: GameState): void {
+    giraffe.setDisplayName(state.giraffes[giraffe.id].name);
+    giraffe.setNameTagVisible(!this.cart.hasRider(giraffe));
+  }
+
+  private makeGiraffeDraggable(giraffe: Giraffe): Draggable {
+    const { store, sfx } = app();
+    const settle = (): void => {
+      giraffe.setHeld(false);
+      sfx.play('giraffe.drop');
+    };
+    return new Draggable(this, giraffe, {
+      kind: 'giraffe',
+      data: { id: giraffe.id },
+      hitArea: giraffe.getLocalHitArea(),
+      autoPan: true,
+      onDragStart: () => {
+        giraffe.stopWalking();
+        if (this.cart.hasRider(giraffe)) this.cart.removeRider(giraffe);
+        giraffe.setHeld(true).setNameTagVisible(false);
+        sfx.play('giraffe.pickup');
+      },
+      onDrop: (zone) => {
+        if (zone.id !== 'cart') return false;
+        settle();
+        this.cart.addRider(giraffe);
+        store.dispatch({ type: 'giraffe/enterCart', id: giraffe.id });
+        return true;
+      },
+      onMiss: (ctx) => {
+        settle();
+        const spot = { x: ctx.x, y: ctx.y };
+        const target = nearestGroundSpot(spot);
+        // The outcome is decided now (and saved); the walk back is just the animation.
+        store.dispatch({ type: 'giraffe/place', id: giraffe.id, x: target.x, y: target.y });
+        if (isValidGiraffeSpot(spot)) {
+          giraffe.setDepth(spot.y).setNameTagVisible(true);
+        } else {
+          giraffe.walkTo(target.x, target.y, walkDurationMs(spot, target), () => giraffe.setNameTagVisible(true));
+        }
+        return true;
+      },
+    });
   }
 }

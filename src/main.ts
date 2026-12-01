@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { createSfx } from './audio/sfx';
 import { setAppContext } from './context';
 import { Boot } from './scenes/Boot';
+import { NamePicker } from './scenes/NamePicker';
 import { Preload } from './scenes/Preload';
 import { World } from './scenes/World';
 import { Hud } from './scenes/ui/Hud';
@@ -35,7 +36,10 @@ async function main(): Promise<void> {
       autoCenter: Phaser.Scale.CENTER_BOTH,
     },
     input: { activePointers: 3 },
-    scene: [Boot, Preload, World, Hud],
+    // DOM elements (the name picker's typing field) sit over the canvas and scale with it.
+    dom: { createContainer: true },
+    // Order is draw order: the name picker covers the world; the HUD stays on top of both.
+    scene: [Boot, Preload, World, NamePicker, Hud],
   });
 
   if (import.meta.env.DEV || import.meta.env.VITE_TEST_HOOKS === '1') {

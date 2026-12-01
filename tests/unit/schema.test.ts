@@ -7,6 +7,8 @@ import {
   SAVE_VERSION,
   type MigrationChain,
 } from '../../src/state/schema';
+import { CART_MIN_X, GROUND_MIN_Y } from '../../src/tuning';
+import { START } from '../../src/world/places';
 
 describe('migrate', () => {
   it('returns defaults when there is no save', () => {
@@ -39,13 +41,61 @@ describe('migrate', () => {
     });
     const defaults = createDefaultState();
     expect(result.settings).toEqual({ muted: false, musicVolume: 1, sfxVolume: defaults.settings.sfxVolume });
-    expect(result.giraffes).toEqual({ mommy: { name: null }, baby: { name: 'Dot' } });
+    expect(result.giraffes.mommy.name).toBeNull();
+    expect(result.giraffes.baby.name).toBe('Dot');
+    expect(result.giraffes.baby.position).toEqual(defaults.giraffes.baby.position);
+    expect(result.giraffes.baby.inCart).toBe(false);
+    expect(result.cart).toEqual(defaults.cart);
     expect(result).not.toHaveProperty('junk');
   });
 
   it('has a contiguous migration chain up to SAVE_VERSION', () => {
-    // With the real (currently empty) chain, a version-1 save must reach SAVE_VERSION.
     expect(runMigrations({ version: 1 }, MIGRATIONS, SAVE_VERSION)).not.toBeNull();
+  });
+
+  it('round-trips positions, cart riders and the cart', () => {
+    const state = createDefaultState();
+    state.giraffes.mommy.position = { x: 3000, y: 900 };
+    state.giraffes.baby.inCart = true;
+    state.cart.x = 4100;
+    expect(migrate(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+
+  it('snaps saved positions onto the ground and clamps the cart', () => {
+    const result = migrate({
+      version: SAVE_VERSION,
+      giraffes: { mommy: { position: { x: 2000, y: 10 } }, baby: { position: 'up' , inCart: 'yes' } },
+      cart: { x: -99999 },
+    });
+    expect(result.giraffes.mommy.position).toEqual({ x: 2000, y: GROUND_MIN_Y });
+    expect(result.giraffes.baby.position).toEqual(createDefaultState().giraffes.baby.position);
+    expect(result.giraffes.baby.inCart).toBe(false);
+    expect(result.cart.x).toBe(CART_MIN_X);
+  });
+});
+
+describe('v1 → v2 migration', () => {
+  const v1 = {
+    version: 1,
+    settings: { muted: true, musicVolume: 0.3, sfxVolume: 0.4 },
+    giraffes: { mommy: { name: 'Rosie' }, baby: { name: 'Dot' } },
+  };
+
+  it('keeps names and settings, and adds start positions and the cart', () => {
+    const result = migrate(structuredClone(v1));
+    const defaults = createDefaultState();
+    expect(result.version).toBe(SAVE_VERSION);
+    expect(result.settings).toEqual(v1.settings);
+    expect(result.giraffes.mommy).toEqual({ name: 'Rosie', position: START.mommy, inCart: false });
+    expect(result.giraffes.baby).toEqual({ name: 'Dot', position: START.baby, inCart: false });
+    expect(result.cart).toEqual(defaults.cart);
+  });
+
+  it('upgrades a v1 save with no giraffes', () => {
+    const step = MIGRATIONS[1]!;
+    const raw = step({ version: 1 });
+    expect(raw.cart).toEqual({ x: START.cartX });
+    expect(migrate({ version: 1 }).giraffes.mommy.name).toBeNull();
   });
 });
 

@@ -36,3 +36,101 @@ test('boot → tap mute → reload → still muted', async ({ page }) => {
   await page.mouse.click(again.x, again.y);
   await expect.poll(() => isMuted(page)).toEqual({ store: false, sound: false });
 });
+
+type Pt = { x: number; y: number };
+
+async function drag(page: Page, from: Pt, to: Pt): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+test('first launch → names → giraffes into cart → pull to the pond → reload keeps it all', async ({ page }) => {
+  // Headless Chromium renders slowly, so camera auto-pan (game time) is slow here.
+  test.setTimeout(90_000);
+  await page.goto('./');
+  await page.waitForFunction(() => window.__giraffe?.isNamePickerOpen() === true);
+  // The rename button hides while the picker is open.
+  expect(await page.evaluate(() => window.__giraffe!.renameButtonPoint())).toBeNull();
+
+  // Mommy by picture (the rose), baby by typing.
+  const rose = await page.evaluate(() => window.__giraffe!.nameTilePoint('mommy', 1)!);
+  await page.mouse.click(rose.x, rose.y);
+  await page.locator('input[data-giraffe="baby"]').fill('Dot');
+  const confirm = await page.evaluate(() => window.__giraffe!.nameConfirmPoint()!);
+  await page.mouse.click(confirm.x, confirm.y);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.isNamePickerOpen())).toBe(false);
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes)).toMatchObject({
+    mommy: { name: 'Rosie' },
+    baby: { name: 'Dot' },
+  });
+
+  // Dropped in the sky, mommy walks back down to the ground.
+  const mommyGrab = await page.evaluate(() => window.__giraffe!.giraffeGrabPoint('mommy')!);
+  const sky = await page.evaluate(() => {
+    const m = window.__giraffe!.giraffe('mommy')!;
+    return window.__giraffe!.worldToPage({ x: m.x, y: 150 });
+  });
+  await drag(page, mommyGrab, sky);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.giraffe('mommy')!.walking)).toBe(false);
+  const landed = await page.evaluate(() => window.__giraffe!.giraffe('mommy')!);
+  expect(landed.y).toBeGreaterThanOrEqual(820);
+  expect(landed.inCart).toBe(false);
+
+  // Drag both giraffes into the cart.
+  for (const id of ['baby', 'mommy'] as const) {
+    const from = await page.evaluate((gid) => window.__giraffe!.giraffeGrabPoint(gid)!, id);
+    const to = await page.evaluate(() => {
+      const h = window.__giraffe!;
+      return h.worldToPage({ x: h.cartX()!, y: 860 });
+    });
+    await drag(page, from, to);
+    await expect.poll(() => page.evaluate((gid) => window.__giraffe!.giraffe(gid)!.inCart, id)).toBe(true);
+  }
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.baby.inCart)).toBe(true);
+
+  // Pull the cart by its handle: hold at the right edge so the camera pans, then park at the pond.
+  const pond = await page.evaluate(() => window.__giraffe!.placeStation('pond'));
+  const handle = await page.evaluate(() => window.__giraffe!.cartHandlePoint()!);
+  const edge = await page.evaluate(() => window.__giraffe!.toPage({ x: 1910, y: 850 }));
+  await page.mouse.move(handle.x, handle.y);
+  await page.mouse.down();
+  await page.mouse.move(handle.x - 40, handle.y, { steps: 5 });
+  await page.mouse.move(edge.x, edge.y);
+  // Checked every frame in the page, so the cart barely overshoots.
+  await page.waitForFunction((x) => window.__giraffe!.cartX()! > x + 250, pond.x, { polling: 'raf', timeout: 60_000 });
+  // The pond is now on screen, behind the handle: one jump there leaves the edge (the camera
+  // stops) and lines the cart up with the pond.
+  // Measured while the camera was still panning, so aim again once it has stopped.
+  for (let i = 0; i < 2; i++) {
+    const park = await page.evaluate((x) => window.__giraffe!.worldToPage({ x: x + 350, y: 850 }), pond.x);
+    await page.mouse.move(park.x, park.y);
+  }
+  await page.mouse.up();
+  const cartX = await page.evaluate(() => window.__giraffe!.cartX()!);
+  expect(Math.abs(cartX - pond.x)).toBeLessThan(60);
+  // Riders came along.
+  const baby = await page.evaluate(() => window.__giraffe!.giraffe('baby')!);
+  expect(Math.abs(baby.x - cartX)).toBeLessThan(150);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.getState().cart.x)).toBe(cartX);
+  await page.evaluate(() => window.__giraffe!.flushSave());
+
+  await page.reload();
+  await page.waitForFunction(() => window.__giraffe?.cartX() != null && window.__giraffe.renameButtonPoint() != null);
+  expect(await page.evaluate(() => window.__giraffe!.isNamePickerOpen())).toBe(false);
+  const after = await page.evaluate(() => {
+    const h = window.__giraffe!;
+    return { state: h.getState(), cartX: h.cartX(), mommy: h.giraffe('mommy'), baby: h.giraffe('baby') };
+  });
+  expect(after.state.giraffes.mommy).toMatchObject({ name: 'Rosie', inCart: true });
+  expect(after.state.giraffes.baby).toMatchObject({ name: 'Dot', inCart: true });
+  expect(after.cartX).toBe(cartX);
+  expect(after.mommy!.inCart && after.baby!.inCart).toBe(true);
+
+  // The rename button reopens the picker with the saved names.
+  const rename = await page.evaluate(() => window.__giraffe!.renameButtonPoint()!);
+  await page.mouse.click(rename.x, rename.y);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.isNamePickerOpen())).toBe(true);
+  await expect(page.locator('input[data-giraffe="mommy"]')).toHaveValue('Rosie');
+});

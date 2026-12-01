@@ -18,8 +18,8 @@ export default tseslint.config(
     },
   },
   {
-    // Game logic must stay pure TypeScript: no Phaser in state/ or tuning.
-    files: ['src/state/**/*.ts', 'src/tuning.ts'],
+    // Game logic and world data must stay pure TypeScript: no Phaser in state/, world/ or tuning.
+    files: ['src/state/**/*.ts', 'src/world/**/*.ts', 'src/tuning.ts'],
     rules: {
       'no-restricted-imports': ['error', { paths: [{ name: 'phaser', message: 'Game logic must not import Phaser.' }] }],
     },

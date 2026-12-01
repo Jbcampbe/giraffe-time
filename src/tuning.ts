@@ -47,3 +47,42 @@ export const DEFAULT_SFX_VOLUME = 0.9;
 // --- Saving ---------------------------------------------------------------
 /** Debounce between a state change and the save write. */
 export const SAVE_DEBOUNCE_MS = 400;
+
+// --- World ------------------------------------------------------------------
+/** The scrolling world is this wide (the screen is GAME_WIDTH). */
+export const WORLD_WIDTH = 7200;
+/** Where the sky meets the ground (buildings stand on it). */
+export const HORIZON_Y = 740;
+/** A giraffe's feet must be between these y values to be standing on the ground. */
+export const GROUND_MIN_Y = 820;
+export const GROUND_MAX_Y = 1040;
+/** Giraffes keep at least this far from the world's left/right edges. */
+export const WORLD_EDGE_MARGIN = 140;
+
+// --- Dragging ---------------------------------------------------------------
+/** A press has to move this far (game px) before it counts as a drag. */
+export const DRAG_THRESHOLD_PX = 8;
+/** Snap-back tween on a missed drop. */
+export const SNAP_BACK_MS = 260;
+/** While dragging near a screen edge, the camera pans toward it... */
+export const EDGE_PAN_ZONE_PX = 160;
+/** ...at up to this speed (game px per second). */
+export const EDGE_PAN_SPEED = 1100;
+/** A giraffe dropped in an invalid spot walks back to the ground at this speed (px/s). */
+export const GIRAFFE_WALK_SPEED = 420;
+
+// --- Cart -------------------------------------------------------------------
+/** The cart's wheels touch the ground at this y. */
+export const CART_Y = 1000;
+/** Range of the cart's center x. */
+export const CART_MIN_X = 400;
+export const CART_MAX_X = WORLD_WIDTH - 400;
+/** Drop zone around the cart for giraffes (half-width, height above CART_Y). */
+export const CART_DROP_HALF_WIDTH = 260;
+export const CART_DROP_HEIGHT = 520;
+
+// --- Giraffe idle animation -------------------------------------------------
+export const BLINK_INTERVAL_MIN_MS = 2_500;
+export const BLINK_INTERVAL_MAX_MS = 5_500;
+export const EAR_FLICK_INTERVAL_MIN_MS = 3_000;
+export const EAR_FLICK_INTERVAL_MAX_MS = 7_000;
