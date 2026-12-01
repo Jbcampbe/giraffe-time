@@ -31,7 +31,7 @@ describe('migrate', () => {
 
   it('round-trips a current save', () => {
     const state = createDefaultState();
-    state.settings = { muted: true, musicVolume: 0.25, sfxVolume: 0.5 };
+    state.settings = { ...state.settings, muted: true, musicVolume: 0.25, sfxVolume: 0.5 };
     state.giraffes.mommy.name = 'Rosie';
     expect(migrate(JSON.parse(JSON.stringify(state)))).toEqual(state);
   });
@@ -44,7 +44,7 @@ describe('migrate', () => {
       junk: true,
     });
     const defaults = createDefaultState();
-    expect(result.settings).toEqual({ muted: false, musicVolume: 1, sfxVolume: defaults.settings.sfxVolume });
+    expect(result.settings).toEqual({ ...defaults.settings, muted: false, musicVolume: 1 });
     expect(result.giraffes.mommy.name).toBeNull();
     expect(result.giraffes.baby.name).toBe('Dot');
     expect(result.giraffes.baby.position).toEqual(defaults.giraffes.baby.position);
@@ -89,7 +89,7 @@ describe('v1 → v2 migration', () => {
     const result = migrate(structuredClone(v1));
     const defaults = createDefaultState();
     expect(result.version).toBe(SAVE_VERSION);
-    expect(result.settings).toEqual(v1.settings);
+    expect(result.settings).toMatchObject(v1.settings);
     expect(result.giraffes.mommy).toMatchObject({ name: 'Rosie', position: START.mommy, inCart: false });
     expect(result.giraffes.baby).toMatchObject({ name: 'Dot', position: START.baby, inCart: false });
     expect(result.cart).toEqual(defaults.cart);
@@ -147,7 +147,7 @@ describe('v2 → v3 migration (needs + food basket)', () => {
   it('keeps everything from v2 and adds fresh needs timed from the load time', () => {
     const result = migrate(structuredClone(v2), MIGRATIONS, env);
     expect(result.version).toBe(SAVE_VERSION);
-    expect(result.settings).toEqual(v2.settings);
+    expect(result.settings).toMatchObject(v2.settings);
     expect(result.cart).toEqual(v2.cart);
     expect(result.giraffes.mommy).toMatchObject(v2.giraffes.mommy);
     expect(result.giraffes.baby).toMatchObject(v2.giraffes.baby);

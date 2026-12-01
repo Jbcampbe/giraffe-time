@@ -28,6 +28,11 @@ export const systemClock: Clock = {
 export interface SaveEnv {
   now: number;
   rng: Rng;
+  /**
+   * The device asks for reduced motion (`prefers-reduced-motion`). Only used where a save gets the
+   * reduce-motion setting for the first time (a fresh save, or a v7 save migrating). Default false.
+   */
+  prefersReducedMotion?: boolean;
 }
 
 /**

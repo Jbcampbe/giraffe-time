@@ -1,11 +1,14 @@
 import Phaser from 'phaser';
 import { app } from '../../context';
-import { GAME_WIDTH, MIN_HIT_AREA_PX } from '../../tuning';
+import { GAME_WIDTH, GROWNUPS_HOLD_MS, MIN_HIT_AREA_PX } from '../../tuning';
 import { SceneKeys } from '../keys';
 
 const BUTTON_RADIUS = Math.max(56, MIN_HIT_AREA_PX / 2);
 const MARGIN = 40;
 const BROWN = 0x7a5230;
+/** The grown-up corner button: small and quiet (visual radius), with a full-size touch target. */
+const GROWNUPS_RADIUS = 30;
+const GROWNUPS_HIT_RADIUS = Math.max(42, MIN_HIT_AREA_PX / 2);
 
 /**
  * Round, icon-only button (zero reading). Fires on release only if the press started on it,
@@ -56,6 +59,11 @@ export class Hud extends Phaser.Scene {
   /** Button centers in game coordinates (used by the e2e test hooks). */
   readonly muteButtonCenter = { x: GAME_WIDTH - MARGIN - BUTTON_RADIUS, y: MARGIN + BUTTON_RADIUS };
   readonly renameButtonCenter = { x: MARGIN + BUTTON_RADIUS, y: MARGIN + BUTTON_RADIUS };
+  /** The grown-up corner button (M10), tucked under the mute button. */
+  readonly grownUpsButtonCenter = { x: GAME_WIDTH - MARGIN - BUTTON_RADIUS, y: MARGIN + BUTTON_RADIUS * 2 + 30 + GROWNUPS_HIT_RADIUS };
+  private grownUpsRing!: Phaser.GameObjects.Graphics;
+  /** When the current press on the grown-up button started (scene time), or null. */
+  private grownUpsHeldSince: number | null = null;
 
   constructor() {
     super(SceneKeys.Hud);
@@ -76,6 +84,8 @@ export class Hud extends Phaser.Scene {
       if (!this.scene.isActive(SceneKeys.NamePicker)) this.scene.launch(SceneKeys.NamePicker);
     });
 
+    this.buildGrownUpsButton();
+
     this.drawMuteIcon(store.getState().settings.muted);
     const unsubscribe = store.subscribe((state, prev) => {
       if (state.settings.muted !== prev.settings.muted) this.drawMuteIcon(state.settings.muted);
@@ -88,7 +98,61 @@ export class Hud extends Phaser.Scene {
     return this.renameButton.visible;
   }
 
+  /** True while the grown-up corner is open. */
+  get grownUpsOpen(): boolean {
+    return this.scene.isActive(SceneKeys.GrownUps);
+  }
+
+  /**
+   * The grown-up corner button: a small, quiet gear. Holding it for GROWNUPS_HOLD_MS fills a ring
+   * around it and opens the corner; a tap (or letting go early) does nothing.
+   */
+  private buildGrownUpsButton(): void {
+    const { x, y } = this.grownUpsButtonCenter;
+    const button = this.add.container(x, y);
+    const bg = this.add.circle(0, 0, GROWNUPS_RADIUS, 0xffffff, 0.45).setStrokeStyle(3, BROWN, 0.5);
+    const gear = this.add.graphics();
+    drawGearIcon(gear);
+    gear.setAlpha(0.6);
+    button.add([bg, gear]);
+    button.setSize(GROWNUPS_HIT_RADIUS * 2, GROWNUPS_HIT_RADIUS * 2);
+    button.setInteractive(
+      new Phaser.Geom.Circle(GROWNUPS_HIT_RADIUS, GROWNUPS_HIT_RADIUS, GROWNUPS_HIT_RADIUS),
+      Phaser.Geom.Circle.Contains,
+    );
+    this.grownUpsRing = this.add.graphics({ x, y });
+    const cancel = (): void => {
+      this.grownUpsHeldSince = null;
+      this.grownUpsRing.clear();
+    };
+    button.on(Phaser.Input.Events.GAMEOBJECT_POINTER_DOWN, () => {
+      if (!this.grownUpsOpen) this.grownUpsHeldSince = this.time.now;
+    });
+    button.on(Phaser.Input.Events.GAMEOBJECT_POINTER_UP, cancel);
+    button.on(Phaser.Input.Events.GAMEOBJECT_POINTER_OUT, cancel);
+    this.input.on(Phaser.Input.Events.POINTER_UP, cancel);
+  }
+
+  private updateGrownUpsHold(): void {
+    if (this.grownUpsHeldSince === null) return;
+    const progress = Math.min(1, (this.time.now - this.grownUpsHeldSince) / GROWNUPS_HOLD_MS);
+    const ring = this.grownUpsRing;
+    ring.clear();
+    ring.lineStyle(10, 0x3d8b5a, 1);
+    ring.beginPath();
+    ring.arc(0, 0, GROWNUPS_RADIUS + 14, -Math.PI / 2, -Math.PI / 2 + progress * Math.PI * 2);
+    ring.strokePath();
+    if (progress < 1) return;
+    this.grownUpsHeldSince = null;
+    ring.clear();
+    if (!this.grownUpsOpen) {
+      app().sfx.play('ui.tap');
+      this.scene.launch(SceneKeys.GrownUps);
+    }
+  }
+
   update(): void {
+    this.updateGrownUpsHold();
     const pickerOpen =
       this.scene.isActive(SceneKeys.NamePicker) ||
       this.scene.get(SceneKeys.NamePicker).sys.settings.status === Phaser.Scenes.PENDING;
@@ -119,6 +183,18 @@ export class Hud extends Phaser.Scene {
       g.strokePath();
     }
   }
+}
+
+/** A small gear (the grown-up corner). */
+function drawGearIcon(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(BROWN, 1);
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    g.fillCircle(Math.cos(a) * 15, Math.sin(a) * 15, 5);
+  }
+  g.fillCircle(0, 0, 15);
+  g.fillStyle(0xffffff, 1);
+  g.fillCircle(0, 0, 6);
 }
 
 /** A name tag with a pencil: "change the names". */

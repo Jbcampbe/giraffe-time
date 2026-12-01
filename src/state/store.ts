@@ -40,6 +40,7 @@ import {
 import { forcePresent, holdOffPresents, metNeedsBetween, openPresent, recordMetNeeds } from './rewards';
 import { rngFromSeed } from './rng';
 import { createDefaultState, GIRAFFE_IDS, type GameState, type GiraffeId } from './schema';
+import { needIntervalScale, stretchNeedTimer, type NeedPace, type PresentPace } from './settings';
 import { clampCartX, nearestGroundSpot } from './world';
 
 export type Action =
@@ -49,6 +50,14 @@ export type Action =
   | { type: 'settings/setMuted'; muted: boolean }
   | { type: 'settings/setMusicVolume'; volume: number }
   | { type: 'settings/setSfxVolume'; volume: number }
+  /** Grown-up corner (M10): calmer animation (see src/motion.ts). */
+  | { type: 'settings/setReduceMotion'; reduceMotion: boolean }
+  /** Grown-up corner (M10): needs come at the normal pace or slower (NEED_SLOWER_SCALE). */
+  | { type: 'settings/setNeedPace'; needPace: NeedPace }
+  /** Grown-up corner (M10): whether risky moments can give boo-boos. */
+  | { type: 'settings/setBooBoos'; booBoos: boolean }
+  /** Grown-up corner (M10): presents come at the normal pace or more often (PRESENT_MORE_*). */
+  | { type: 'settings/setPresents'; presents: PresentPace }
   | { type: 'giraffe/rename'; id: GiraffeId; name: string | null }
   /** The giraffe now stands at (x, y) on the ground (snapped onto the ground band); leaves the cart. */
   | { type: 'giraffe/place'; id: GiraffeId; x: number; y: number }
@@ -152,10 +161,25 @@ const PRESENT_ROLL_SALT = 0x9e3779b9;
  * action's seed.
  */
 export function reduce(state: GameState, action: Action): GameState {
-  const next = reduceAction(state, action);
+  const next = applyNeedPace(state, reduceAction(state, action), action);
   if (next === state || !meetsNeeds(action)) return next;
   const met = metNeedsBetween(state, next);
-  return recordMetNeeds(next, met, action.now, rngFromSeed(action.seed ^ PRESENT_ROLL_SALT));
+  return recordMetNeeds(next, met, action.now, rngFromSeed(action.seed ^ PRESENT_ROLL_SALT), next.settings.presents);
+}
+
+/**
+ * "Needs come: slower" (M10 grown-up corner): a need timer the action just scheduled waits
+ * NEED_SLOWER_SCALE times longer. Only actions that carry `now` schedule timers.
+ */
+function applyNeedPace(prev: GameState, next: GameState, action: Action): GameState {
+  if (next === prev || action.type === 'state/loaded' || !('now' in action)) return next;
+  const scale = needIntervalScale(next.settings);
+  if (scale === 1) return next;
+  let out = next;
+  for (const id of GIRAFFE_IDS) {
+    out = withNeeds(out, id, stretchNeedTimer(prev.giraffes[id].needs, out.giraffes[id].needs, action.now, scale));
+  }
+  return out;
 }
 
 function reduceAction(state: GameState, action: Action): GameState {
@@ -171,6 +195,18 @@ function reduceAction(state: GameState, action: Action): GameState {
       return { ...state, settings: { ...state.settings, musicVolume: clamp01(action.volume) } };
     case 'settings/setSfxVolume':
       return { ...state, settings: { ...state.settings, sfxVolume: clamp01(action.volume) } };
+    case 'settings/setReduceMotion':
+      if (state.settings.reduceMotion === action.reduceMotion) return state;
+      return { ...state, settings: { ...state.settings, reduceMotion: action.reduceMotion } };
+    case 'settings/setNeedPace':
+      if (state.settings.needPace === action.needPace) return state;
+      return { ...state, settings: { ...state.settings, needPace: action.needPace } };
+    case 'settings/setBooBoos':
+      if (state.settings.booBoos === action.booBoos) return state;
+      return { ...state, settings: { ...state.settings, booBoos: action.booBoos } };
+    case 'settings/setPresents':
+      if (state.settings.presents === action.presents) return state;
+      return { ...state, settings: { ...state.settings, presents: action.presents } };
     case 'giraffe/rename': {
       const name = action.name?.trim() || null;
       return {
@@ -233,6 +269,8 @@ function reduceAction(state: GameState, action: Action): GameState {
     case 'bedtime/lightsOn':
       return switchLightsOn(state, action.now, rngFromSeed(action.seed));
     case 'doctor/mishap':
+      // "Boo-boos: off" in the grown-up corner (M10): risky moments are just fun.
+      if (!state.settings.booBoos) return state;
       return rollBooBoo(state, action.id, action.cause, action.now, rngFromSeed(action.seed));
     case 'doctor/force':
       return forceBooBoo(state, action.id, action.spot, action.now);

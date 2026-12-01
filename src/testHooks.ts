@@ -3,11 +3,14 @@
  * click game objects by converting game coordinates to page coordinates.
  * Only installed when import.meta.env.DEV or VITE_TEST_HOOKS=1 (see .env.e2e).
  */
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
+import { MIN_HIT_AREA_PX } from './tuning';
 import { app } from './context';
 import { SceneKeys } from './scenes/keys';
 import type { NamePicker } from './scenes/NamePicker';
 import type { Hud } from './scenes/ui/Hud';
+import type { GrownUps, GrownUpsStatus } from './scenes/ui/GrownUps';
+import { movingLoopsPlaying, reducedMotion } from './motion';
 import type { World } from './scenes/World';
 import type { BathTool } from './scenes/activities/Bath';
 import type { BedtimeViewStatus } from './scenes/activities/Bedtime';
@@ -176,6 +179,36 @@ export interface GiraffeTestHooks {
   meetNeeds(count: number): void;
   /** No surprise presents for the next few met needs (the count starts again). */
   holdOffPresents(): void;
+  // --- M10: grown-up corner, reduce motion -----------------------------------------------
+  /** Page coordinates of the HUD's grown-up corner button (hold it to open the corner). */
+  grownUpsButtonPoint(): Point | null;
+  isGrownUpsOpen(): boolean;
+  /** Page coordinates of a control in the open corner (see GrownUps.controlPoint), or null. */
+  grownUpsControlPoint(name: string, value?: number): Point | null;
+  /** What the open corner shows (set-aside save, confirm step), or null while closed. */
+  grownUpsStatus(): GrownUpsStatus | null;
+  /** True while the reduce-motion setting is on. */
+  reducedMotion(): boolean;
+  /** How many looping tweens that move something are playing (0 with reduced motion on). */
+  movingLoopsPlaying(): number;
+  /**
+   * Accessibility audit (M10): every enabled, visible interactive object in the running scenes whose
+   * touch target is smaller than MIN_HIT_AREA_PX in game pixels (empty when all are big enough).
+   */
+  smallHitAreas(): HitAreaReport[];
+  /** How many enabled, visible interactive objects the audit looked at. */
+  interactiveCount(): number;
+}
+
+export interface HitAreaReport {
+  scene: string;
+  type: string;
+  name: string;
+  x: number;
+  y: number;
+  /** Touch target size in game pixels. */
+  width: number;
+  height: number;
 }
 
 declare global {
@@ -377,7 +410,7 @@ export function installTestHooks(game: Phaser.Game): void {
       const p = world()?.rewards?.presentPoint();
       return p ? worldToPage(p) : null;
     },
-    metNeedsUntilPresent: () => metNeedsUntilGuaranteed(store.getState().rewards.metNeeds),
+    metNeedsUntilPresent: () => metNeedsUntilGuaranteed(store.getState().rewards.metNeeds, store.getState().settings.presents),
     meetNeeds(count) {
       for (let i = 0; i < count; i++) {
         const id: GiraffeId = i % 2 === 0 ? 'mommy' : 'baby';
@@ -386,5 +419,74 @@ export function installTestHooks(game: Phaser.Game): void {
       }
     },
     holdOffPresents: () => store.dispatch({ type: 'rewards/holdOff' }),
+
+    grownUpsButtonPoint() {
+      if (!game.scene.isActive(SceneKeys.Hud)) return null;
+      const hud = game.scene.getScene(SceneKeys.Hud) as Hud;
+      return toPage(hud.grownUpsButtonCenter);
+    },
+    isGrownUpsOpen: () => game.scene.isActive(SceneKeys.GrownUps),
+    grownUpsControlPoint(name, value) {
+      if (!game.scene.isActive(SceneKeys.GrownUps)) return null;
+      const p = (game.scene.getScene(SceneKeys.GrownUps) as GrownUps).controlPoint(name, value);
+      return p ? toPage(p) : null;
+    },
+    grownUpsStatus() {
+      if (!game.scene.isActive(SceneKeys.GrownUps)) return null;
+      return (game.scene.getScene(SceneKeys.GrownUps) as GrownUps).status();
+    },
+    reducedMotion: () => reducedMotion(),
+    smallHitAreas: () => auditHitAreas(game).filter((r) => Math.min(r.width, r.height) < MIN_HIT_AREA_PX - 0.5),
+    interactiveCount: () => auditHitAreas(game).length,
+    movingLoopsPlaying: () => movingLoopsPlaying(game),
   };
+}
+
+/** Every enabled, visible interactive object in the running scenes, with its touch target in game px. */
+function auditHitAreas(game: Phaser.Game): HitAreaReport[] {
+  const out: HitAreaReport[] = [];
+  for (const scene of game.scene.getScenes(true)) {
+    const key = scene.sys.settings.key;
+    for (const obj of scene.sys.displayList.getChildren()) collect(obj, key, out);
+  }
+  return out;
+}
+
+function collect(obj: Phaser.GameObjects.GameObject, scene: string, out: HitAreaReport[]): void {
+  const visible = (obj as Phaser.GameObjects.GameObject & { visible?: boolean }).visible !== false;
+  if (!visible) return;
+  if (obj instanceof Phaser.GameObjects.Container) {
+    for (const child of obj.list) collect(child, scene, out);
+  }
+  const input = obj.input;
+  if (!input || !input.enabled || !input.hitArea) return;
+  const shape = input.hitArea as Phaser.Geom.Rectangle | Phaser.Geom.Circle | Phaser.Geom.Ellipse;
+  let w: number;
+  let h: number;
+  if (shape instanceof Phaser.Geom.Circle) {
+    w = h = shape.radius * 2;
+  } else if (shape instanceof Phaser.Geom.Ellipse) {
+    w = shape.width;
+    h = shape.height;
+  } else if (shape instanceof Phaser.Geom.Rectangle) {
+    w = shape.width;
+    h = shape.height;
+  } else {
+    const b = Phaser.Geom.Polygon.GetAABB(shape as unknown as Phaser.Geom.Polygon);
+    w = b.width;
+    h = b.height;
+  }
+  const t = obj as Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.Transform;
+  const m = t.getWorldTransformMatrix?.();
+  const sx = m ? Math.hypot(m.a, m.b) : 1;
+  const sy = m ? Math.hypot(m.c, m.d) : 1;
+  out.push({
+    scene,
+    type: obj.type,
+    name: obj.name,
+    x: Math.round(m?.tx ?? 0),
+    y: Math.round(m?.ty ?? 0),
+    width: Math.round(w * sx),
+    height: Math.round(h * sy),
+  });
 }

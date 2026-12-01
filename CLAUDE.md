@@ -18,14 +18,18 @@ Change requests from the designer go into the design doc first, then into code.
 - Every drag interaction goes through `src/entities/Draggable.ts`, which handles snap-back on a miss
   and highlights valid drop targets while dragging.
 - Every tunable number lives in `src/tuning.ts`.
-- Zero reading: prompts are icons or sounds. Touch targets are at least 64px (`MIN_HIT_AREA_PX`).
+- Zero reading: prompts are icons or sounds (the grown-up corner is the only screen with words).
+  Touch targets are at least 64px (`MIN_HIT_AREA_PX`).
+- Reduce motion (M10): looping tweens are tamed centrally (`src/motion.ts`); a new big one-off move
+  (a flight across the screen, a big bounce) asks `reducedMotion()` / `motion(full, calm)`.
 
 ## Code map
 
 - `src/main.ts`: loads the save, starts autosave, sets the app context, creates the Phaser game
   (Scale.FIT, 1920×1080).
-- `src/context.ts`: `app()` returns `{ store, sfx, autosave }` for scenes.
-- `src/state/schema.ts`: `GameState`, `SAVE_VERSION`, `createDefaultState()`, `migrate()`.
+- `src/context.ts`: `app()` returns `{ store, sfx, autosave, backend, saveEnv }` for scenes (`backend` /
+  `saveEnv` are the grown-up corner's reset/restore storage and load env, M10).
+- `src/state/schema.ts`: `GameState`, `SAVE_VERSION` (8), `createDefaultState()`, `migrate()`.
   To change the save shape: bump `SAVE_VERSION`, add a migration keyed by the old version,
   update defaults + `normalize()`, add a test.
 - `src/state/store.ts`: `Action` union + pure `reduce()`; `createStore()` gives
@@ -45,12 +49,23 @@ Change requests from the designer go into the design doc first, then into code.
   (undress → scrub → rinse → redress), pile reducers (`giraffes[id].bath = { pile, rinsed }`, saved so a
   reload mid-bath keeps the clothes) and the scrub/rinse coverage grid (`BATH_*` in tuning.ts).
 - `src/systems/NeedsDriver.ts`: dispatches `needs/tick` about once a second (`NEED_TICK_MS`).
+- `src/state/settings.ts` (M10): `Settings` (re-exported by schema.ts): `muted`, `musicVolume`,
+  `sfxVolume`, `reduceMotion`, `needPace` (`'normal'|'slower'`), `booBoos`, `presents` (`'normal'|'more'`);
+  `createDefaultSettings(prefersReducedMotion)`, `normalizeSettings`. The pure rules read the toggles
+  from state: `reduce` stretches newly scheduled need timers (`stretchNeedTimer`, `NEED_SLOWER_SCALE`;
+  `normalizeNeedsState` caps saved timers at `maxNeedWaitMs`), ignores `doctor/mishap` with boo-boos
+  off (a forced boo-boo still works), and rolls presents with `presentRule(settings.presents)`
+  (`PRESENT_MORE_*`). Actions `settings/setReduceMotion|setNeedPace|setBooBoos|setPresents`.
+  `SaveEnv.prefersReducedMotion` seeds `reduceMotion` only for a fresh save or a v7 save migrating.
 - `src/state/persistence.ts`: idb-keyval with localStorage fallback, debounced autosave. Saves are
   stamped `savedAt` and a load reads both stores and takes the newer copy. `loadSave` (used by
   `main.ts`, with one shared backend) never lets autosave destroy a save it couldn't load: a failed
   IndexedDB read keeps that session's writes on localStorage; storage that stays unreadable after
   retries gives `canSave: false` (`disabledAutosave`); an unrecognized save (corrupt / newer version) is
-  copied to `BACKUP_KEY` first.
+  copied to `BACKUP_KEY` first. M10 (grown-up corner): `readBackup` (`none | loadable | newer |
+  damaged | unreadable`), `resetSave` / `replaceSave` (stop autosave first, then write; the scene then
+  reloads the page), `restoreBackup` (the current game trades places with the backup, or a cleared
+  marker replaces it when the current game has no names yet).
 - `src/audio/sfx.ts`: named sound map (`SOUNDS`), music/sfx buses, mute. Missing assets are no-ops;
   add files to a sound's `files` array to load it.
 - `src/state/world.ts`: pure world geometry (ground band / drop validity, cart seats, edge auto-pan).
@@ -74,8 +89,20 @@ Change requests from the designer go into the design doc first, then into code.
 - `src/entities/Draggable.ts`: the shared drag/drop helper (`new Draggable(scene, target, opts)`,
   `registerDropZone(scene, zone)`). `Giraffe.ts` (layered rig, see `giraffeRig.ts` for how to swap in
   final art), `Cart.ts` (two seats, handle pull).
+- `src/motion.ts` (M10): reduce motion. `reducedMotion()`, `motion(full, calm)` for one-off moves;
+  `installReducedMotion(game)` (main.ts) wraps `TweenManager.add` so `repeat: -1` loops that move
+  start paused (a loop that also fades keeps only its fade), and pauses / resumes running ones when
+  the setting flips. Scenes only special-case big one-offs (confetti, trampoline height, hop, lid).
+- `src/scenes/ui/GrownUps.ts` (M10): the grown-up corner overlay (the only screen with text): volume
+  sliders, reduce motion, the three tuning toggles, the set-aside save (bring back, confirm + hold),
+  reset everything (confirm + hold), version line (`import.meta.env.VITE_APP_VERSION`, from
+  package.json via vite.config.ts). Opened by holding the HUD's small gear for `GROWNUPS_HOLD_MS`
+  (Hud.ts, a filling ring); pauses World while open. Test hooks: `grownUpsButtonPoint`,
+  `isGrownUpsOpen`, `grownUpsControlPoint`, `grownUpsStatus`, `reducedMotion`, `movingLoopsPlaying`,
+  and the accessibility audit `smallHitAreas` / `interactiveCount` (every enabled interactive object's
+  touch target in game px, checked in `tests/e2e/grownUps.spec.ts`).
 - `src/scenes/`: `Boot → Preload → World` (scrolling world, camera pan in `CameraPan.ts`, art in
-  `worldArt.ts`), `NamePicker` overlay above it, and `ui/Hud` on top of everything.
+  `worldArt.ts`), `NamePicker` overlay above it, `ui/Hud` above both, and `ui/GrownUps` on top of everything.
 - `src/testHooks.ts`: `window.__giraffe` (dev and e2e builds only) for Playwright. Includes
   `forceNeed(id, kind)` and `tickNeeds()` to drive needs from the console or a test, and (M3)
   `placeGiraffe`, `centerCameraOn`, `bathStatus`, `bathStrokePath`, pile/tool/worn-item points.
