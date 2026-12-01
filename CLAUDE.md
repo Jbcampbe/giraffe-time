@@ -151,7 +151,7 @@ don't change or remove existing signatures. Scenes push state into a `Giraffe` (
 - `npm run dev` / `npm run build` / `npm run preview`
 - `npm run lint`, `npm run typecheck`, `npm test` (Vitest, `tests/unit`)
 - `npm run e2e` (Playwright, `tests/e2e`): builds with `--mode e2e` into `dist-e2e/` (test hooks on via
-  `.env.e2e`) and serves it on port 4173. Uses the preinstalled Chromium; do not run `playwright install`.
+  `.env.e2e`) and serves it on port 4173 (`E2E_PORT=4180 npm run e2e` to use another). Uses the preinstalled Chromium; do not run `playwright install`.
 - `node scripts/generate-icons.mjs` regenerates the placeholder PWA icons in `public/icons/`.
 
 ## Every milestone ships with
