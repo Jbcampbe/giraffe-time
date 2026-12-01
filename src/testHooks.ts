@@ -9,6 +9,9 @@ import { SceneKeys } from './scenes/keys';
 import type { NamePicker } from './scenes/NamePicker';
 import type { Hud } from './scenes/ui/Hud';
 import type { World } from './scenes/World';
+import type { FoodId } from './state/foods';
+import type { NeedKind } from './state/needs';
+import { forceNeed, needsTick } from './state/needsActions';
 import type { GameState, GiraffeId } from './state/schema';
 import type { Store } from './state/store';
 import { placeById, type PlaceId } from './world/places';
@@ -53,6 +56,26 @@ export interface GiraffeTestHooks {
   nameTilePoint(id: GiraffeId, index: number): Point | null;
   /** Page coordinates of the name picker's confirm (check) button. */
   nameConfirmPoint(): Point | null;
+
+  // --- M2: needs + feeding ---------------------------------------------------
+  /** Makes a need appear on a giraffe right now (replacing any other). */
+  forceNeed(id: GiraffeId, kind: NeedKind): void;
+  /** Runs one needs tick now (normally ~1/s). */
+  tickNeeds(): void;
+  /** What the giraffe shows: bubble need/icon, face, resting mood, and whether it is chewing. */
+  giraffeLook(id: GiraffeId): {
+    need: NeedKind | null;
+    bubbleIcon: string | null;
+    expression: string;
+    mood: string;
+    eating: boolean;
+  } | null;
+  /** Page coordinates of a giraffe's mouth (the feeding drop target). */
+  mouthPoint(id: GiraffeId): Point | null;
+  /** Page coordinates of a food in the basket, or null if it isn't there. */
+  basketFoodPoint(food: FoodId): Point | null;
+  /** Page coordinates of a leaf cluster on a food tree (index over all trees), or null. */
+  treeLeafPoint(index: number): Point | null;
 }
 
 declare global {
@@ -126,6 +149,26 @@ export function installTestHooks(game: Phaser.Game): void {
     nameConfirmPoint() {
       const picker = namePicker();
       return picker ? toPage(picker.confirmCenter) : null;
+    },
+
+    forceNeed: (id, kind) => store.dispatch(forceNeed(id, kind)),
+    tickNeeds: () => store.dispatch(needsTick()),
+    giraffeLook(id) {
+      const g = world()?.giraffes?.[id];
+      if (!g) return null;
+      return { need: g.shownNeed, bubbleIcon: g.bubbleIconKey, expression: g.expression, mood: g.currentMood, eating: g.isEating };
+    },
+    mouthPoint(id) {
+      const g = world()?.giraffes?.[id];
+      return g ? worldToPage(g.getMouthWorldPoint()) : null;
+    },
+    basketFoodPoint(food) {
+      const p = world()?.feeding?.basketFoodPoint(food);
+      return p ? worldToPage(p) : null;
+    },
+    treeLeafPoint(index) {
+      const p = world()?.feeding?.treeLeafPoints()[index];
+      return p ? worldToPage(p) : null;
     },
   };
 }

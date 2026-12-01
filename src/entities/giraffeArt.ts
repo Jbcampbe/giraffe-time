@@ -241,6 +241,16 @@ function drawEyes(g: Phaser.GameObjects.Graphics, d: GiraffeDims, open: boolean,
 }
 
 function drawMouth(g: Phaser.GameObjects.Graphics, expression: Expression, p: Palette): void {
+  if (expression === 'chew') {
+    // Open, munching mouth.
+    g.fillStyle(0xb8475a, 1);
+    g.fillEllipse(0, 0, 30, 24);
+    g.lineStyle(5, p.outline, 1);
+    g.strokeEllipse(0, 0, 30, 24);
+    g.fillStyle(0xff8fab, 1);
+    g.fillEllipse(0, 6, 16, 8);
+    return;
+  }
   g.lineStyle(5, p.outline, 1);
   g.beginPath();
   if (expression === 'happy') {

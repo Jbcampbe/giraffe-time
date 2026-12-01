@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isValidGiraffeSpot } from '../../src/state/world';
-import { WORLD_WIDTH } from '../../src/tuning';
+import { GAME_HEIGHT, GROUND_MAX_Y, WORLD_WIDTH } from '../../src/tuning';
 import { MAX_NAME_LENGTH, NAME_PRESETS, presetIndexOf } from '../../src/world/namePresets';
 import { nearestPlace, placeAt, placeById, PLACES, START } from '../../src/world/places';
 
@@ -19,6 +19,15 @@ describe('places', () => {
 
   it('has trees next to the playground', () => {
     expect(placeById('playground').foodTrees?.length).toBeGreaterThan(0);
+  });
+
+  it('has the food basket at the savanna only, in front of the ground band and on screen', () => {
+    expect(PLACES.filter((p) => p.basket).map((p) => p.id)).toEqual(['savanna']);
+    const savanna = placeById('savanna');
+    const basket = savanna.basket!;
+    expect(Math.abs(basket.x - savanna.x)).toBeLessThanOrEqual(savanna.width / 2);
+    expect(basket.y).toBeGreaterThan(GROUND_MAX_Y);
+    expect(basket.y).toBeLessThanOrEqual(GAME_HEIGHT);
   });
 
   it('finds places by x', () => {

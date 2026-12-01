@@ -3,9 +3,12 @@ import { app } from '../context';
 import { Cart } from '../entities/Cart';
 import { Draggable } from '../entities/Draggable';
 import { Giraffe } from '../entities/Giraffe';
+import { moodOf } from '../state/needs';
 import { GIRAFFE_IDS, type GameState, type GiraffeId } from '../state/schema';
+import { startNeedsDriver } from '../systems/NeedsDriver';
 import { isValidGiraffeSpot, nearestGroundSpot, walkDurationMs } from '../state/world';
 import { GAME_HEIGHT, WORLD_WIDTH } from '../tuning';
+import { Feeding } from './activities/Feeding';
 import { CameraPan } from './CameraPan';
 import { SceneKeys } from './keys';
 import { drawWorld } from './worldArt';
@@ -19,6 +22,7 @@ export class World extends Phaser.Scene {
   giraffes!: Record<GiraffeId, Giraffe>;
   cart!: Cart;
   cameraPan!: CameraPan;
+  feeding!: Feeding;
   private draggables: Draggable[] = [];
 
   constructor() {
@@ -45,9 +49,13 @@ export class World extends Phaser.Scene {
     for (const id of GIRAFFE_IDS) {
       const giraffe = this.giraffes[id];
       this.applyName(giraffe, state);
+      this.applyNeeds(giraffe, state);
       if (state.giraffes[id].inCart) this.cart.addRider(giraffe);
       this.draggables.push(this.makeGiraffeDraggable(giraffe));
     }
+
+    this.feeding = new Feeding(this, this.giraffes);
+    this.feeding.setFoods(state.inventory.foods);
 
     // Start looking at mommy and the cart (so its handle isn't at the screen edge).
     const lookX = (this.giraffes.mommy.x + this.cart.x) / 2;
@@ -56,9 +64,13 @@ export class World extends Phaser.Scene {
     const unsubscribe = store.subscribe((next, prev) => {
       for (const id of GIRAFFE_IDS) {
         if (next.giraffes[id].name !== prev.giraffes[id].name) this.applyName(this.giraffes[id], next);
+        if (next.giraffes[id].needs !== prev.giraffes[id].needs) this.applyNeeds(this.giraffes[id], next);
       }
+      if (next.inventory !== prev.inventory) this.feeding.setFoods(next.inventory.foods);
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
+
+    startNeedsDriver(this, store);
 
     this.scene.launch(SceneKeys.Hud);
     if (GIRAFFE_IDS.some((id) => state.giraffes[id].name === null)) this.scene.launch(SceneKeys.NamePicker);
@@ -68,6 +80,12 @@ export class World extends Phaser.Scene {
   private applyName(giraffe: Giraffe, state: GameState): void {
     giraffe.setDisplayName(state.giraffes[giraffe.id].name);
     giraffe.setNameTagVisible(!this.cart.hasRider(giraffe));
+  }
+
+  /** Thought bubble + face from the giraffe's needs (sad while a need is unmet). */
+  private applyNeeds(giraffe: Giraffe, state: GameState): void {
+    const needs = state.giraffes[giraffe.id].needs;
+    giraffe.setNeed(needs.active).setMood(moodOf(needs));
   }
 
   private makeGiraffeDraggable(giraffe: Giraffe): Draggable {

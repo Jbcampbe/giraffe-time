@@ -12,6 +12,16 @@ export const NEED_KINDS: readonly NeedKind[] = ['hungry', 'dirty', 'sleepy', 'bo
 /** Needs that ticking may produce. 'hurt' only comes from boo-boos (`addHurt`). */
 export const TICKABLE_NEED_KINDS: readonly NeedKind[] = ['hungry', 'dirty', 'sleepy', 'bored'];
 
+/**
+ * Needs that ticking may produce right now: only those whose activity exists in the game, so a
+ * kid is never shown a bubble they can't fix. Each activity milestone adds its need here
+ * (M3 bath: 'dirty', M4 bedtime: 'sleepy', M5 playground: 'bored'). 'hurt' never ticks
+ * (boo-boos come from `addHurt`, M6).
+ */
+export const ALLOWED_NEEDS: readonly NeedKind[] = [
+  'hungry', // M2 feeding
+];
+
 export type Activity = 'feed' | 'bath' | 'sleep' | 'play' | 'doctor';
 export const ACTIVITIES: readonly Activity[] = ['feed', 'bath', 'sleep', 'play', 'doctor'];
 

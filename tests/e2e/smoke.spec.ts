@@ -134,3 +134,56 @@ test('first launch → names → giraffes into cart → pull to the pond → rel
   await expect.poll(() => page.evaluate(() => window.__giraffe!.isNamePickerOpen())).toBe(true);
   await expect(page.locator('input[data-giraffe="mommy"]')).toHaveValue('Rosie');
 });
+
+test('M2: hungry baby → drag an apple to her mouth → need met → reload keeps needs and names', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('./');
+  await page.waitForFunction(() => window.__giraffe?.isNamePickerOpen() === true);
+  const rose = await page.evaluate(() => window.__giraffe!.nameTilePoint('mommy', 1)!);
+  await page.mouse.click(rose.x, rose.y);
+  await page.locator('input[data-giraffe="baby"]').fill('Dot');
+  const confirm = await page.evaluate(() => window.__giraffe!.nameConfirmPoint()!);
+  await page.mouse.click(confirm.x, confirm.y);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.isNamePickerOpen())).toBe(false);
+
+  // A fresh save has no bubbles yet; the first need is a minute or two away.
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.baby.needs.active)).toBeNull();
+
+  await page.evaluate(() => window.__giraffe!.forceNeed('baby', 'hungry'));
+  await expect
+    .poll(() => page.evaluate(() => window.__giraffe!.giraffeLook('baby')))
+    .toMatchObject({ need: 'hungry', bubbleIcon: 'icon.need.hungry', mood: 'sad', expression: 'sad' });
+
+  // A missed drop (carrot onto the empty ground) snaps back and changes nothing.
+  const carrot = await page.evaluate(() => window.__giraffe!.basketFoodPoint('carrot')!);
+  const ground = await page.evaluate(() => window.__giraffe!.toPage({ x: 300, y: 1000 }));
+  await drag(page, carrot, ground);
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.baby.needs.active)).toBe('hungry');
+
+  // Feed the apple.
+  const apple = await page.evaluate(() => window.__giraffe!.basketFoodPoint('apple')!);
+  const mouth = await page.evaluate(() => window.__giraffe!.mouthPoint('baby')!);
+  await drag(page, apple, mouth);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.getState().giraffes.baby.needs.active)).toBeNull();
+  const fed = await page.evaluate(() => window.__giraffe!.getState().giraffes.baby.needs);
+  expect(fed.lastResolved).toBe('hungry');
+  expect(fed.nextNeedAt).toBeGreaterThan(Date.now());
+  await expect
+    .poll(() => page.evaluate(() => window.__giraffe!.giraffeLook('baby')))
+    .toMatchObject({ need: null, bubbleIcon: null, mood: 'happy' });
+
+  // Mommy is hungry when we leave: her bubble must come back after the reload.
+  await page.evaluate(() => window.__giraffe!.forceNeed('mommy', 'hungry'));
+  const before = await page.evaluate(() => window.__giraffe!.getState());
+  await page.evaluate(() => window.__giraffe!.flushSave());
+
+  await page.reload();
+  await page.waitForFunction(() => window.__giraffe?.giraffeLook('mommy') != null && window.__giraffe.renameButtonPoint() != null);
+  const after = await page.evaluate(() => window.__giraffe!.getState());
+  expect(after.giraffes.mommy).toMatchObject({ name: 'Rosie', needs: before.giraffes.mommy.needs });
+  expect(after.giraffes.baby).toMatchObject({ name: 'Dot', needs: before.giraffes.baby.needs });
+  expect(after.inventory.foods).toEqual(['leaves', 'apple', 'carrot']);
+  await expect
+    .poll(() => page.evaluate(() => window.__giraffe!.giraffeLook('mommy')))
+    .toMatchObject({ need: 'hungry', mood: 'sad' });
+});

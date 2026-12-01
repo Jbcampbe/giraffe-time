@@ -9,9 +9,12 @@
  */
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from '../tuning';
 import { START } from '../world/places';
+import { EPOCH_ENV, type SaveEnv } from './clock';
+import { normalizeFoods, STARTING_FOODS, type FoodId } from './foods';
+import { createNeedsState, normalizeNeedsState, type NeedsState } from './needs';
 import { clampCartX, nearestGroundSpot } from './world';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type GiraffeId = 'mommy' | 'baby';
 export const GIRAFFE_IDS: readonly GiraffeId[] = ['mommy', 'baby'];
@@ -25,8 +28,7 @@ export interface Settings {
 }
 
 /**
- * Per-giraffe state. Later milestones add fields here, e.g.
- * needs (M2), outfit slots (M7), boo-boo (M6).
+ * Per-giraffe state. Later milestones add fields here, e.g. outfit slots (M7), boo-boo (M6).
  */
 export interface GiraffeState {
   /** null until the player has picked a name. */
@@ -39,6 +41,14 @@ export interface GiraffeState {
   position: { x: number; y: number };
   /** True while riding in the cart. */
   inCart: boolean;
+  /** The thought-bubble need and its timers (wall-clock ms, see clock.ts and needs.ts). */
+  needs: NeedsState;
+}
+
+/** Things the player owns. Rewards (M8) add to these. */
+export interface Inventory {
+  /** Foods in the basket (always includes the starting foods), in FOOD_IDS order. */
+  foods: FoodId[];
 }
 
 export interface CartState {
@@ -51,10 +61,15 @@ export interface GameState {
   settings: Settings;
   giraffes: Record<GiraffeId, GiraffeState>;
   cart: CartState;
-  // Later: inventory (foods, clothes), unlock progress, met-need counter.
+  inventory: Inventory;
+  // Later: clothes (M7), unlock progress and met-need counter (M8).
 }
 
-export function createDefaultState(): GameState {
+/**
+ * A fresh save. `env` supplies the time and rng for the first need timers; the default
+ * (EPOCH_ENV) is deterministic for tests, the game passes the real clock (see persistence.ts).
+ */
+export function createDefaultState(env: SaveEnv = EPOCH_ENV): GameState {
   return {
     version: SAVE_VERSION,
     settings: {
@@ -63,10 +78,11 @@ export function createDefaultState(): GameState {
       sfxVolume: DEFAULT_SFX_VOLUME,
     },
     giraffes: {
-      mommy: { name: null, position: { ...START.mommy }, inCart: false },
-      baby: { name: null, position: { ...START.baby }, inCart: false },
+      mommy: { name: null, position: { ...START.mommy }, inCart: false, needs: createNeedsState(env.now, env.rng) },
+      baby: { name: null, position: { ...START.baby }, inCart: false, needs: createNeedsState(env.now, env.rng) },
     },
     cart: { x: START.cartX },
+    inventory: { foods: [...STARTING_FOODS] },
   };
 }
 
@@ -74,8 +90,11 @@ export function createDefaultState(): GameState {
 
 /** A raw, untrusted save object. */
 export type RawSave = Record<string, unknown>;
-/** Upgrades a raw save from version N to version N + 1. */
-export type Migration = (raw: RawSave) => RawSave;
+/**
+ * Upgrades a raw save from version N to version N + 1. `env` gives the load time and an rng
+ * for steps that must create timers (never call Date.now()/Math.random() in a migration).
+ */
+export type Migration = (raw: RawSave, env: SaveEnv) => RawSave;
 /** Keyed by the version the migration upgrades *from*. */
 export type MigrationChain = Readonly<Record<number, Migration>>;
 
@@ -91,6 +110,19 @@ export const MIGRATIONS: MigrationChain = {
     });
     return { ...raw, giraffes: { ...giraffes, mommy: upgrade('mommy'), baby: upgrade('baby') }, cart: { x: START.cartX } };
   },
+  /** v2 → v3 (M2): giraffes get needs (first need timer starts at load time); the food basket appears. */
+  2: (raw, env) => {
+    const giraffes = isRecord(raw.giraffes) ? raw.giraffes : {};
+    const upgrade = (id: GiraffeId): RawSave => ({
+      ...(isRecord(giraffes[id]) ? giraffes[id] : {}),
+      needs: normalizeNeedsState(undefined, env.now, env.rng),
+    });
+    return {
+      ...raw,
+      giraffes: { ...giraffes, mommy: upgrade('mommy'), baby: upgrade('baby') },
+      inventory: { foods: [...STARTING_FOODS] },
+    };
+  },
 };
 
 function isRecord(value: unknown): value is RawSave {
@@ -102,7 +134,12 @@ function isRecord(value: unknown): value is RawSave {
  * Returns null if the save is unusable (not an object, no version, a missing step,
  * or a version newer than this build knows).
  */
-export function runMigrations(raw: unknown, chain: MigrationChain, target: number): RawSave | null {
+export function runMigrations(
+  raw: unknown,
+  chain: MigrationChain,
+  target: number,
+  env: SaveEnv = EPOCH_ENV,
+): RawSave | null {
   if (!isRecord(raw)) return null;
   let current: RawSave = raw;
   let version = current.version;
@@ -112,7 +149,7 @@ export function runMigrations(raw: unknown, chain: MigrationChain, target: numbe
   while (version < target) {
     const step = chain[version];
     if (!step) return null;
-    current = step({ ...current });
+    current = step({ ...current }, env);
     version += 1;
     current.version = version;
   }
@@ -131,8 +168,8 @@ function normalizeName(value: unknown): string | null {
 }
 
 /** Fills in defaults and drops anything malformed from a current-version raw save. */
-function normalize(raw: RawSave): GameState {
-  const defaults = createDefaultState();
+function normalize(raw: RawSave, env: SaveEnv): GameState {
+  const defaults = createDefaultState(env);
   const settings = isRecord(raw.settings) ? raw.settings : {};
   const giraffes = isRecord(raw.giraffes) ? raw.giraffes : {};
 
@@ -143,9 +180,15 @@ function normalize(raw: RawSave): GameState {
       typeof pos.x === 'number' && typeof pos.y === 'number'
         ? nearestGroundSpot({ x: pos.x, y: pos.y })
         : { ...defaults.giraffes[id].position };
-    return { name: normalizeName(g.name), position, inCart: g.inCart === true };
+    return {
+      name: normalizeName(g.name),
+      position,
+      inCart: g.inCart === true,
+      needs: normalizeNeedsState(g.needs, env.now, env.rng),
+    };
   };
   const cart = isRecord(raw.cart) ? raw.cart : {};
+  const inventory = isRecord(raw.inventory) ? raw.inventory : {};
 
   return {
     version: SAVE_VERSION,
@@ -159,14 +202,16 @@ function normalize(raw: RawSave): GameState {
       baby: giraffeState('baby'),
     },
     cart: { x: typeof cart.x === 'number' ? clampCartX(cart.x) : defaults.cart.x },
+    inventory: { foods: normalizeFoods(inventory.foods) },
   };
 }
 
 /**
  * Turns any loaded value (or undefined for "no save yet") into a valid, current GameState.
  * Never throws: an unusable save falls back to the defaults.
+ * `env` is the load time + rng (the game passes the real clock; the default is EPOCH_ENV).
  */
-export function migrate(raw: unknown, chain: MigrationChain = MIGRATIONS): GameState {
-  const upgraded = runMigrations(raw, chain, SAVE_VERSION);
-  return upgraded ? normalize(upgraded) : createDefaultState();
+export function migrate(raw: unknown, chain: MigrationChain = MIGRATIONS, env: SaveEnv = EPOCH_ENV): GameState {
+  const upgraded = runMigrations(raw, chain, SAVE_VERSION, env);
+  return upgraded ? normalize(upgraded, env) : createDefaultState(env);
 }

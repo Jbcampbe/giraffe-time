@@ -4,7 +4,8 @@
  */
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 import { SAVE_DEBOUNCE_MS } from '../tuning';
-import { migrate, type GameState } from './schema';
+import { saveEnvFrom, systemClock, type SaveEnv } from './clock';
+import { migrate, MIGRATIONS, type GameState } from './schema';
 import type { Store } from './store';
 
 export const SAVE_KEY = 'giraffe-time/save';
@@ -73,12 +74,18 @@ export function createDefaultBackend(): StorageBackend {
   return createFallbackBackend(createIdbBackend(), createLocalStorageBackend());
 }
 
-/** Loads and migrates the save. Never throws: any failure yields the default state. */
-export async function loadState(backend: StorageBackend = createDefaultBackend()): Promise<GameState> {
+/**
+ * Loads and migrates the save. Never throws: any failure yields the default state.
+ * `env` is the load time + rng for need timers (default: the real clock).
+ */
+export async function loadState(
+  backend: StorageBackend = createDefaultBackend(),
+  env: SaveEnv = saveEnvFrom(systemClock),
+): Promise<GameState> {
   try {
-    return migrate(await backend.get(SAVE_KEY));
+    return migrate(await backend.get(SAVE_KEY), MIGRATIONS, env);
   } catch {
-    return migrate(undefined);
+    return migrate(undefined, MIGRATIONS, env);
   }
 }
 

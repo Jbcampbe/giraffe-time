@@ -3,9 +3,21 @@
  * how to swap in final art). Expressions, eye-closing and clothes are layer swaps.
  *
  * The container's origin is the center of the feet on the ground, so its (x, y) is where the
- * giraffe stands; scenes sort giraffes by y.
+ * giraffe stands; scenes sort giraffes by y. The thought bubble and name tag are children, so they
+ * follow the giraffe everywhere (dragged, walking, riding in the cart).
+ *
+ * This class only *renders*: scenes push state into it (`setNeed`, `setMood`, `setDisplayName`,
+ * outfit slots) and never read game outcomes from it.
+ *
+ * Public API (locked after M2; extend, don't change):
+ * - Look: `setMood` (resting face from game state), `setExpression` (one-off face),
+ *   `setEyesClosed`, `setOutfitItem`/`getOutfitItem`, `setFacing`, `setDisplayName`/`setNameTagVisible`.
+ * - Bubble: `setNeed(kind | null)` (need icon), or `showBubble(iconKey)`/`hideBubble()` for any icon.
+ * - Moments: `eat(onDone)` (chewing), `celebrate()` (a heart pops up), `walkTo`, `setHeld`, `setRiding`.
+ * - Geometry (world coords): `getMouthWorldPoint`, `getHeadWorldPoint`, `getBodyBounds`, `getLocalHitArea`.
  */
 import Phaser from 'phaser';
+import type { Mood, NeedKind } from '../state/needs';
 import type { GiraffeId } from '../state/schema';
 import {
   BLINK_INTERVAL_MAX_MS,
@@ -14,6 +26,7 @@ import {
   EAR_FLICK_INTERVAL_MIN_MS,
 } from '../tuning';
 import { ensureGiraffeTextures, partImage, PLACEHOLDER_ICON } from './giraffeArt';
+import { ensureNeedIconTextures, NEED_ICON } from './needIcons';
 import {
   GIRAFFE_RIGS,
   OUTFIT_SLOTS,
@@ -25,6 +38,8 @@ import {
 
 const BUBBLE_ICON_SIZE = 120;
 const EAR_REST_ANGLE = 17; // degrees: ears tilt a little up at rest
+const CHEW_COUNT = 4;
+const CHEW_MS = 150;
 
 export class Giraffe extends Phaser.GameObjects.Container {
   readonly id: GiraffeId;
@@ -47,6 +62,13 @@ export class Giraffe extends Phaser.GameObjects.Container {
   private readonly nameTag: Phaser.GameObjects.Text;
 
   private currentExpression: Expression = 'happy';
+  /** The face the giraffe returns to after held/eating moments (from game state). */
+  private mood: Mood = 'happy';
+  private held = false;
+  private eating = false;
+  private chewTimer: Phaser.Time.TimerEvent | null = null;
+  private need: NeedKind | null = null;
+  private bubbleHiding = false;
   private eyesAreClosed = false;
   private eyeTween: Phaser.Tweens.Tween | null = null;
   private walkTweens: Phaser.Tweens.Tween[] = [];
@@ -58,6 +80,7 @@ export class Giraffe extends Phaser.GameObjects.Container {
     super(scene, x, y);
     this.name = `giraffe:${id}`;
     ensureGiraffeTextures(scene);
+    ensureNeedIconTextures(scene);
     this.id = id;
     this.rig = GIRAFFE_RIGS[id];
     const rig = this.rig;
@@ -132,6 +155,10 @@ export class Giraffe extends Phaser.GameObjects.Container {
     return this.currentExpression;
   }
 
+  /**
+   * Sets the face directly. It lasts until the next mood change or held/eating moment;
+   * for the state-driven resting face use `setMood`.
+   */
   setExpression(expression: Expression): this {
     this.currentExpression = expression;
     this.mouth.setTexture(this.rig.headParts.mouth[expression].key);
@@ -179,6 +206,25 @@ export class Giraffe extends Phaser.GameObjects.Container {
       });
     }
     return this;
+  }
+
+  /**
+   * The resting face from game state (`moodOf(needs)`): sad while a need is unmet.
+   * Being held or eating shows a happy face for a moment, then the mood comes back.
+   */
+  setMood(mood: Mood): this {
+    this.mood = mood;
+    this.refreshExpression();
+    return this;
+  }
+
+  get currentMood(): Mood {
+    return this.mood;
+  }
+
+  private refreshExpression(): void {
+    if (this.eating) return; // the chew animation owns the mouth; it refreshes when done
+    this.setExpression(this.held ? 'happy' : this.mood);
   }
 
   /** Puts an item texture in an outfit slot (drawn centered on the slot's anchor), or clears it. */
@@ -236,23 +282,31 @@ export class Giraffe extends Phaser.GameObjects.Container {
     this.bubbleIcon.setTexture(key);
     const frame = this.bubbleIcon.frame;
     this.bubbleIcon.setScale(Math.min(1, BUBBLE_ICON_SIZE / Math.max(frame.width, frame.height)));
-    if (!this.bubble.visible) {
-      this.bubble.setVisible(true).setScale(0.2).setAlpha(0);
+    if (!this.bubble.visible || this.bubbleHiding) {
+      this.bubbleHiding = false;
+      this.scene.tweens.killTweensOf(this.bubble);
+      if (!this.bubble.visible) this.bubble.setVisible(true).setScale(0.2).setAlpha(0);
       this.scene.tweens.add({ targets: this.bubble, scale: 1, alpha: 1, duration: 320, ease: 'Back.easeOut' });
     }
     return this;
   }
 
+  /** Hides the thought bubble (animated). */
   hideBubble(): this {
     this.bubbleKey = null;
-    if (!this.bubble.visible) return this;
+    if (!this.bubble.visible || this.bubbleHiding) return this;
+    this.bubbleHiding = true;
+    this.scene.tweens.killTweensOf(this.bubble);
     this.scene.tweens.add({
       targets: this.bubble,
       scale: 0.2,
       alpha: 0,
       duration: 200,
       ease: 'Sine.easeIn',
-      onComplete: () => this.bubble.setVisible(false),
+      onComplete: () => {
+        this.bubbleHiding = false;
+        this.bubble.setVisible(false);
+      },
     });
     return this;
   }
@@ -260,6 +314,84 @@ export class Giraffe extends Phaser.GameObjects.Container {
   /** The icon key the bubble is showing, or null. */
   get bubbleIconKey(): string | null {
     return this.bubbleKey;
+  }
+
+  /** Shows the need's icon in the thought bubble (NEED_ICON), or hides the bubble for null. */
+  setNeed(kind: NeedKind | null): this {
+    this.need = kind;
+    if ((kind === null ? null : NEED_ICON[kind]) === this.bubbleKey) return this;
+    return kind === null ? this.hideBubble() : this.showBubble(NEED_ICON[kind]);
+  }
+
+  /** The need shown in the bubble (via setNeed), or null. */
+  get shownNeed(): NeedKind | null {
+    return this.need;
+  }
+
+  /**
+   * Chewing: the mouth opens and closes a few times with a little head bob, then the resting
+   * face returns and `onDone` runs. Calling it again while eating restarts the chewing.
+   */
+  eat(onDone?: () => void): this {
+    this.chewTimer?.remove(false);
+    this.eating = true;
+    let chews = 0;
+    const chomp = (): void => {
+      const open = chews % 2 === 0;
+      this.setExpression(open ? 'chew' : 'happy');
+      this.headGroup.y = this.rig.head.y + (open ? 6 : 0);
+    };
+    chomp();
+    this.chewTimer = this.scene.time.addEvent({
+      delay: CHEW_MS,
+      repeat: CHEW_COUNT * 2 - 1,
+      callback: () => {
+        if (!this.active) return;
+        chews += 1;
+        if (chews < CHEW_COUNT * 2) {
+          chomp();
+          return;
+        }
+        this.chewTimer = null;
+        this.eating = false;
+        this.headGroup.y = this.rig.head.y;
+        this.refreshExpression();
+        onDone?.();
+      },
+    });
+    return this;
+  }
+
+  get isEating(): boolean {
+    return this.eating;
+  }
+
+  /** A happy moment: a heart pops up from the head and floats away (need met). */
+  celebrate(): this {
+    const head = this.getHeadWorldPoint();
+    const heart = this.scene.add
+      .image(head.x, head.y - 40, PLACEHOLDER_ICON)
+      .setDepth(this.depth + 1)
+      .setScale(0.2)
+      .setAlpha(0);
+    this.scene.tweens.add({
+      targets: heart,
+      y: head.y - 220,
+      scale: 1.1,
+      alpha: { from: 1, to: 0 },
+      duration: 1100,
+      ease: 'Sine.easeOut',
+      onComplete: () => heart.destroy(),
+    });
+    this.scene.tweens.add({
+      targets: this.rigRoot,
+      y: { from: 0, to: -24 },
+      duration: 160,
+      yoyo: true,
+      repeat: 1,
+      ease: 'Sine.easeOut',
+    });
+    return this;
   }
 
   /** The name tag under the feet (hidden while null). */
@@ -297,13 +429,14 @@ export class Giraffe extends Phaser.GameObjects.Container {
     return this.riding;
   }
 
-  /** Picked-up look: a happy wiggle and a fainter shadow. */
+  /** Picked-up look: a happy wiggle and a fainter shadow (the mood face returns on release). */
   setHeld(held: boolean): this {
+    this.held = held;
     this.shadow.setAlpha(held ? 0.35 : 1).setVisible(held || !this.riding);
     this.scene.tweens.killTweensOf(this.rigRoot);
-    this.rigRoot.setAngle(0);
+    this.rigRoot.setAngle(0).setY(0);
+    this.refreshExpression();
     if (held) {
-      this.setExpression('happy');
       this.scene.tweens.add({ targets: this.rigRoot, angle: { from: -4, to: 4 }, duration: 260, yoyo: true, repeat: -1 });
     } else {
       this.startBreathing();

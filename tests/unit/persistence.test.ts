@@ -8,7 +8,9 @@ import {
   startAutosave,
   type StorageBackend,
 } from '../../src/state/persistence';
+import { EPOCH_ENV } from '../../src/state/clock';
 import { createDefaultState } from '../../src/state/schema';
+import { NEED_INTERVAL_MAX_MS, NEED_INTERVAL_MIN_MS } from '../../src/tuning';
 import { createStore } from '../../src/state/store';
 
 function memoryBackend(): StorageBackend & { data: Map<string, unknown> } {
@@ -42,7 +44,7 @@ function fakeLocalStorage(): Pick<Storage, 'getItem' | 'setItem'> & { items: Map
 
 describe('loadState / saveState', () => {
   it('returns defaults when nothing is saved', async () => {
-    expect(await loadState(memoryBackend())).toEqual(createDefaultState());
+    expect(await loadState(memoryBackend(), EPOCH_ENV)).toEqual(createDefaultState());
   });
 
   it('round-trips through a backend', async () => {
@@ -54,7 +56,7 @@ describe('loadState / saveState', () => {
   });
 
   it('returns defaults when the backend throws', async () => {
-    expect(await loadState(failingBackend())).toEqual(createDefaultState());
+    expect(await loadState(failingBackend(), EPOCH_ENV)).toEqual(createDefaultState());
   });
 });
 
@@ -71,7 +73,7 @@ describe('localStorage backend', () => {
   it('treats corrupt JSON as no save', async () => {
     const storage = fakeLocalStorage();
     storage.setItem(SAVE_KEY, '{not json');
-    expect(await loadState(createLocalStorageBackend(storage))).toEqual(createDefaultState());
+    expect(await loadState(createLocalStorageBackend(storage), EPOCH_ENV)).toEqual(createDefaultState());
   });
 });
 
@@ -153,6 +155,16 @@ describe('startAutosave', () => {
 
 describe('default backend in a non-browser environment', () => {
   it('loads defaults without IndexedDB or localStorage', async () => {
-    expect(await loadState()).toEqual(createDefaultState());
+    expect(await loadState(undefined, EPOCH_ENV)).toEqual(createDefaultState());
+  });
+
+  it('starts fresh need timers from the real clock by default', async () => {
+    const before = Date.now();
+    const state = await loadState(memoryBackend());
+    for (const g of Object.values(state.giraffes)) {
+      expect(g.needs.active).toBeNull();
+      expect(g.needs.nextNeedAt).toBeGreaterThanOrEqual(before + NEED_INTERVAL_MIN_MS);
+      expect(g.needs.nextNeedAt).toBeLessThanOrEqual(Date.now() + NEED_INTERVAL_MAX_MS);
+    }
   });
 });

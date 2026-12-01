@@ -21,8 +21,16 @@ export interface Place {
   width: number;
   /** Where giraffes stand to do the activity (on the ground band, in front of the building). */
   station: { x: number; y: number };
-  /** Extra food trees (the playground has trees next to it that count as a food source). */
+  /**
+   * Food trees: leaf clusters hang from them that can be dragged to a giraffe's mouth
+   * (the savanna's trees, and the trees next to the playground).
+   */
   foodTrees?: readonly { x: number }[];
+  /**
+   * The food basket (savanna only). It stands in the foreground, in front of the ground band,
+   * so a giraffe can never hide it.
+   */
+  basket?: { x: number; y: number };
 }
 
 const STATION_Y = Math.round((GROUND_MIN_Y + GROUND_MAX_Y) / 2);
@@ -36,6 +44,8 @@ export const PLACES: readonly Place[] = [
     width: 900,
     station: { x: 2000, y: STATION_Y },
     foodTrees: [{ x: 1720 }, { x: 2280 }],
+    // Right of the station, clear of the cart's handle when the cart starts (or parks) here.
+    basket: { x: 2230, y: GROUND_MAX_Y + 38 },
   },
   { id: 'pond', activity: 'bath', x: 3200, width: 760, station: { x: 3200, y: STATION_Y } },
   {

@@ -7,7 +7,10 @@ import {
   SAVE_VERSION,
   type MigrationChain,
 } from '../../src/state/schema';
-import { CART_MIN_X, GROUND_MIN_Y } from '../../src/tuning';
+import { EPOCH_ENV } from '../../src/state/clock';
+import { STARTING_FOODS } from '../../src/state/foods';
+import { normalizeNeedsState } from '../../src/state/needs';
+import { CART_MIN_X, GROUND_MIN_Y, NEED_INTERVAL_MAX_MS, NEED_INTERVAL_MIN_MS } from '../../src/tuning';
 import { START } from '../../src/world/places';
 
 describe('migrate', () => {
@@ -86,14 +89,14 @@ describe('v1 → v2 migration', () => {
     const defaults = createDefaultState();
     expect(result.version).toBe(SAVE_VERSION);
     expect(result.settings).toEqual(v1.settings);
-    expect(result.giraffes.mommy).toEqual({ name: 'Rosie', position: START.mommy, inCart: false });
-    expect(result.giraffes.baby).toEqual({ name: 'Dot', position: START.baby, inCart: false });
+    expect(result.giraffes.mommy).toMatchObject({ name: 'Rosie', position: START.mommy, inCart: false });
+    expect(result.giraffes.baby).toMatchObject({ name: 'Dot', position: START.baby, inCart: false });
     expect(result.cart).toEqual(defaults.cart);
   });
 
   it('upgrades a v1 save with no giraffes', () => {
     const step = MIGRATIONS[1]!;
-    const raw = step({ version: 1 });
+    const raw = step({ version: 1 }, EPOCH_ENV);
     expect(raw.cart).toEqual({ x: START.cartX });
     expect(migrate({ version: 1 }).giraffes.mommy.name).toBeNull();
   });
@@ -125,5 +128,88 @@ describe('runMigrations', () => {
     const raw = { version: 1 };
     runMigrations(raw, chain, 3);
     expect(raw).toEqual({ version: 1 });
+  });
+});
+
+describe('v2 → v3 migration (needs + food basket)', () => {
+  const v2 = {
+    version: 2,
+    settings: { muted: true, musicVolume: 0.3, sfxVolume: 0.4 },
+    giraffes: {
+      mommy: { name: 'Rosie', position: { x: 3000, y: 900 }, inCart: false },
+      baby: { name: 'Dot', position: { x: 3100, y: 950 }, inCart: true },
+    },
+    cart: { x: 3200 },
+  };
+  const env = { now: 1_000_000, rng: () => 0.5 };
+
+  it('keeps everything from v2 and adds fresh needs timed from the load time', () => {
+    const result = migrate(structuredClone(v2), MIGRATIONS, env);
+    expect(result.version).toBe(3);
+    expect(result.settings).toEqual(v2.settings);
+    expect(result.cart).toEqual(v2.cart);
+    expect(result.giraffes.mommy).toMatchObject(v2.giraffes.mommy);
+    expect(result.giraffes.baby).toMatchObject(v2.giraffes.baby);
+    for (const id of ['mommy', 'baby'] as const) {
+      const needs = result.giraffes[id].needs;
+      expect(needs.active).toBeNull();
+      expect(needs.activeSince).toBeNull();
+      expect(needs.lastResolved).toBeNull();
+      expect(needs.nextNeedAt).toBeGreaterThanOrEqual(env.now + NEED_INTERVAL_MIN_MS);
+      expect(needs.nextNeedAt).toBeLessThanOrEqual(env.now + NEED_INTERVAL_MAX_MS);
+    }
+  });
+
+  it('gives the basket the starting foods', () => {
+    expect(migrate(structuredClone(v2), MIGRATIONS, env).inventory.foods).toEqual([...STARTING_FOODS]);
+  });
+
+  it('the step itself uses normalizeNeedsState with the env', () => {
+    const raw = MIGRATIONS[2]!({ version: 2 }, env) as { giraffes: Record<string, { needs: unknown }> };
+    expect(raw.giraffes.mommy!.needs).toEqual(normalizeNeedsState(undefined, env.now, env.rng));
+  });
+
+  it('upgrades a v1 save all the way', () => {
+    const result = migrate({ version: 1, giraffes: { baby: { name: 'Dot' } } }, MIGRATIONS, env);
+    expect(result.giraffes.baby.name).toBe('Dot');
+    expect(result.giraffes.baby.needs.active).toBeNull();
+    expect(result.inventory.foods).toEqual([...STARTING_FOODS]);
+  });
+});
+
+describe('v3 needs + inventory normalization', () => {
+  const env = { now: 5_000_000, rng: () => 0.25 };
+
+  it('round-trips an active need and timers', () => {
+    const state = createDefaultState(env);
+    state.giraffes.baby.needs = { active: 'hungry', activeSince: 4_900_000, nextNeedAt: 4_800_000, lastResolved: 'hungry' };
+    expect(migrate(JSON.parse(JSON.stringify(state)), MIGRATIONS, env)).toEqual(state);
+  });
+
+  it('repairs malformed needs and food lists', () => {
+    const result = migrate(
+      {
+        version: SAVE_VERSION,
+        giraffes: { mommy: { needs: { active: 'grumpy', nextNeedAt: 'soon' } }, baby: { needs: 7 } },
+        inventory: { foods: ['carrot', 'pizza', 'carrot', 3] },
+      },
+      MIGRATIONS,
+      env,
+    );
+    expect(result.giraffes.mommy.needs.active).toBeNull();
+    expect(result.giraffes.mommy.needs.nextNeedAt).toBeGreaterThan(env.now);
+    expect(result.giraffes.baby.needs.active).toBeNull();
+    expect(result.inventory.foods).toEqual(['leaves', 'apple', 'carrot']);
+  });
+
+  it('caps a timer saved far in the future (clock went backwards)', () => {
+    const state = createDefaultState(env);
+    state.giraffes.mommy.needs.nextNeedAt = env.now + 10 * NEED_INTERVAL_MAX_MS;
+    const result = migrate(JSON.parse(JSON.stringify(state)), MIGRATIONS, env);
+    expect(result.giraffes.mommy.needs.nextNeedAt).toBe(env.now + NEED_INTERVAL_MAX_MS);
+  });
+
+  it('missing inventory gets the starting foods', () => {
+    expect(migrate({ version: SAVE_VERSION }, MIGRATIONS, env).inventory.foods).toEqual([...STARTING_FOODS]);
   });
 });

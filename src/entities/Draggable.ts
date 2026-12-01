@@ -1,5 +1,10 @@
 /**
  * THE shared drag-and-drop helper. Every drag in the game goes through here (build plan §2).
+ * Its API is locked after M2 (milestones M3–M7 build on it in parallel): add options, don't
+ * change existing ones.
+ *
+ * Kinds in use: 'giraffe' (World), 'cart-handle' (Cart), 'food' (Feeding, data: FoodDragData).
+ * Drop-zone ids in use: 'cart', 'mouth:<giraffeId>'.
  *
  * - Pointer events only, so touch and mouse behave the same.
  * - Hit areas are at least MIN_HIT_AREA_PX square.

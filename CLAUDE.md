@@ -30,18 +30,45 @@ Change requests from the designer go into the design doc first, then into code.
   update defaults + `normalize()`, add a test.
 - `src/state/store.ts`: `Action` union + pure `reduce()`; `createStore()` gives
   `getState / dispatch / subscribe`.
+- `src/state/needs.ts`: pure need logic (tick, resolve, mood). **`ALLOWED_NEEDS`** is the one list of
+  needs that may appear: each activity milestone appends its need (M3 `'dirty'`, M4 `'sleepy'`,
+  M5 `'bored'`); `'hurt'` never ticks (boo-boos, M6). `ACTIVITY_RESOLVES` maps activity → need.
+- `src/state/foods.ts`: `FoodId`, `FOOD_IDS`, `STARTING_FOODS`; the basket shows `inventory.foods`.
+- `src/systems/NeedsDriver.ts`: dispatches `needs/tick` about once a second (`NEED_TICK_MS`).
 - `src/state/persistence.ts`: idb-keyval with localStorage fallback, debounced autosave.
 - `src/audio/sfx.ts`: named sound map (`SOUNDS`), music/sfx buses, mute. Missing assets are no-ops;
   add files to a sound's `files` array to load it.
 - `src/state/world.ts`: pure world geometry (ground band / drop validity, cart seats, edge auto-pan).
 - `src/world/places.ts`: the 6 places (x, width, station, food trees) and start positions; pure data.
   `src/world/namePresets.ts`: preset names + picture ids for the name picker.
+- `src/entities/needIcons.ts`: `NEED_ICON` (need → bubble icon texture key `icon.need.<kind>`) + placeholder art.
+- `src/scenes/activities/Feeding.ts`: the food basket (savanna, `PLACES[].basket`) and leaf clusters on
+  every food tree; mouth drop zones `mouth:<id>`. `foodArt.ts` holds food/basket art and crunch sounds.
 - `src/entities/Draggable.ts`: the shared drag/drop helper (`new Draggable(scene, target, opts)`,
   `registerDropZone(scene, zone)`). `Giraffe.ts` (layered rig, see `giraffeRig.ts` for how to swap in
   final art), `Cart.ts` (two seats, handle pull).
 - `src/scenes/`: `Boot → Preload → World` (scrolling world, camera pan in `CameraPan.ts`, art in
   `worldArt.ts`), `NamePicker` overlay above it, and `ui/Hud` on top of everything.
-- `src/testHooks.ts`: `window.__giraffe` (dev and e2e builds only) for Playwright.
+- `src/testHooks.ts`: `window.__giraffe` (dev and e2e builds only) for Playwright. Includes
+  `forceNeed(id, kind)` and `tickNeeds()` to drive needs from the console or a test.
+
+## Time and randomness (game state)
+
+Game time is **wall-clock ms** (`Date.now()`), so needs keep progressing across reloads and while the
+app is closed (`normalizeNeedsState` caps saved timers; `tickNeeds` makes at most one need per gap).
+Reducers never call `Date.now()` or `Math.random()`: actions that need them carry `now` and a `seed`,
+and `reduce` turns the seed into an rng with `rngFromSeed` (`src/state/rng.ts`). Build such actions
+with the creators in `src/state/needsActions.ts`, which read a `Clock` (`src/state/clock.ts`,
+`systemClock` in the game, a fake in tests). Loading/migrating a save takes a `SaveEnv { now, rng }`
+(`loadState` uses the real clock; `createDefaultState()` / `migrate()` default to the deterministic
+`EPOCH_ENV` for tests). Migrations get the env as their second argument.
+
+## Shared APIs locked after M2
+
+M3–M7 build on `src/entities/Giraffe.ts`, `src/entities/Draggable.ts` and the store
+(`src/state/store.ts`, `schema.ts`) in parallel. Extend them (new methods, actions, optional fields);
+don't change or remove existing signatures. Scenes push state into a `Giraffe` (`setNeed`, `setMood`,
+`setDisplayName`, outfit slots) and play moments on it (`eat`, `celebrate`, `walkTo`, `setEyesClosed`).
 
 ## Commands
 

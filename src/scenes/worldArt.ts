@@ -172,7 +172,8 @@ function drawSavanna(g: Phaser.GameObjects.Graphics, place: Place): void {
     const h = 50 + ((x * 7) % 40);
     g.fillTriangle(x, BASE_Y + 10, x + 12, BASE_Y + 10 - h, x + 24, BASE_Y + 10);
   }
-  for (const tree of place.foodTrees ?? []) acacia(g, tree.x, BASE_Y, 460, 440);
+  const size = FOOD_TREE_SIZE.savanna;
+  for (const tree of place.foodTrees ?? []) acacia(g, tree.x, BASE_Y, size.height, size.width);
   acacia(g, place.x, BASE_Y - 20, 380, 360);
 }
 
@@ -269,7 +270,8 @@ function drawPlayground(g: Phaser.GameObjects.Graphics, place: Place): void {
   g.fillCircle(place.x + 192, BASE_Y + 42, 9);
 
   // Trees next to the playground (a food source too).
-  for (const tree of place.foodTrees ?? []) acacia(g, tree.x, BASE_Y, 430, 400);
+  const size = FOOD_TREE_SIZE.playground;
+  for (const tree of place.foodTrees ?? []) acacia(g, tree.x, BASE_Y, size.height, size.width);
 }
 
 function drawDoctor(g: Phaser.GameObjects.Graphics, place: Place): void {
@@ -327,6 +329,26 @@ function drawShed(g: Phaser.GameObjects.Graphics, place: Place): void {
   g.lineBetween(x - w / 2 + 120, wallTop + 80, x - w / 2 + 75, wallTop + 50);
   g.lineBetween(x - w / 2 + 30, wallTop + 80, x - w / 2 + 120, wallTop + 80);
   g.strokeCircle(x - w / 2 + 75, wallTop + 40, 9);
+}
+
+/** Size of the food trees per place (height from the ground to the canopy, canopy width). */
+const FOOD_TREE_SIZE = {
+  savanna: { height: 460, width: 440 },
+  playground: { height: 430, width: 400 },
+} as const;
+
+/**
+ * Where leaf clusters hang under each food tree's canopy, in world coordinates
+ * (two per tree, low enough for mommy to reach).
+ */
+export function foodTreeLeafSpots(place: Place): { x: number; y: number }[] {
+  const size = place.id === 'savanna' || place.id === 'playground' ? FOOD_TREE_SIZE[place.id] : null;
+  if (!size) return [];
+  const y = BASE_Y - size.height * 0.87 + 22;
+  return (place.foodTrees ?? []).flatMap((tree) => [
+    { x: tree.x - size.width * 0.3, y },
+    { x: tree.x + size.width * 0.3, y: y + 8 },
+  ]);
 }
 
 /** Center of the place's building in world coordinates (for camera jumps and tests). */

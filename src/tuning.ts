@@ -15,6 +15,18 @@ export const NEED_INTERVAL_MIN_MS = 60_000;
 export const NEED_INTERVAL_MAX_MS = 120_000;
 /** At most one thought bubble per giraffe at a time. */
 export const MAX_BUBBLES_PER_GIRAFFE = 1;
+/** How often the needs driver advances needs (wall-clock). */
+export const NEED_TICK_MS = 1_000;
+
+// --- Feeding --------------------------------------------------------------
+/** A food dropped within this distance of a mouth (game px) is eaten. */
+export const MOUTH_DROP_RADIUS = 120;
+/** A basket food pops back into the basket this long after being eaten. */
+export const FOOD_RESPAWN_MS = 600;
+/** Leaves grow back on a tree this long after being eaten. */
+export const TREE_LEAF_REGROW_MS = 1_500;
+/** The happy "need met" giggle and heart come this long after the first bite. */
+export const NEED_MET_DELAY_MS = 450;
 
 // --- Boo-boos -------------------------------------------------------------
 /** Chance of a boo-boo per tree-bark meal. */

@@ -21,8 +21,9 @@
 import type { GiraffeId } from '../state/schema';
 
 export type GiraffeVariant = GiraffeId;
-export type Expression = 'happy' | 'sad' | 'neutral';
-export const EXPRESSIONS: readonly Expression[] = ['happy', 'sad', 'neutral'];
+/** Mouth layers. 'chew' is the open mouth used while eating. */
+export type Expression = 'happy' | 'sad' | 'neutral' | 'chew';
+export const EXPRESSIONS: readonly Expression[] = ['happy', 'sad', 'neutral', 'chew'];
 export type OutfitSlot = 'dress' | 'hat' | 'shoes' | 'necklace' | 'bow';
 export const OUTFIT_SLOTS: readonly OutfitSlot[] = ['dress', 'shoes', 'necklace', 'hat', 'bow'];
 
@@ -185,7 +186,7 @@ export function makeRig(variant: GiraffeVariant, d: GiraffeDims): GiraffeRig {
       earRight: box(k('earRight'), hw * 0.78, -hh * 0.42, -8, -d.earHeight / 2 - 6, d.earWidth + 4, d.earHeight / 2 + 6),
       eyesOpen: eyesBox(k('eyes.open')),
       eyesClosed: eyesBox(k('eyes.closed')),
-      mouth: { happy: mouthBox('happy'), sad: mouthBox('sad'), neutral: mouthBox('neutral') },
+      mouth: { happy: mouthBox('happy'), sad: mouthBox('sad'), neutral: mouthBox('neutral'), chew: mouthBox('chew') },
     },
     slots: {
       dress: { parent: 'root', x: 0, y: d.bodyY },
