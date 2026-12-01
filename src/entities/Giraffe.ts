@@ -15,6 +15,7 @@
  * - Bubble: `setNeed(kind | null)` (need icon), or `showBubble(iconKey)`/`hideBubble()` for any icon.
  * - Moments: `eat(onDone)` (chewing), `celebrate()` (a heart pops up), `walkTo`, `setHeld`, `setRiding`.
  * - Geometry (world coords): `getMouthWorldPoint`, `getHeadWorldPoint`, `getBodyBounds`, `getLocalHitArea`.
+ * - Added in M3: `setMuddy` (mud spots while dirty), `getOutfitWorldPoint(slot)`.
  */
 import Phaser from 'phaser';
 import type { Mood, NeedKind } from '../state/needs';
@@ -25,6 +26,7 @@ import {
   EAR_FLICK_INTERVAL_MAX_MS,
   EAR_FLICK_INTERVAL_MIN_MS,
 } from '../tuning';
+import { ensureMudTexture, mudPart } from './bathArt';
 import { ensureGiraffeTextures, partImage, PLACEHOLDER_ICON } from './giraffeArt';
 import { ensureNeedIconTextures, NEED_ICON } from './needIcons';
 import {
@@ -57,6 +59,8 @@ export class Giraffe extends Phaser.GameObjects.Container {
   private readonly eyes: Phaser.GameObjects.Image;
   private readonly mouth: Phaser.GameObjects.Image;
   private readonly slotImages: Record<OutfitSlot, Phaser.GameObjects.Image>;
+  private readonly mud: Phaser.GameObjects.Image;
+  private muddy = false;
   private readonly bubble: Phaser.GameObjects.Container;
   private readonly bubbleIcon: Phaser.GameObjects.Image;
   private readonly nameTag: Phaser.GameObjects.Text;
@@ -96,6 +100,8 @@ export class Giraffe extends Phaser.GameObjects.Container {
     this.head = partImage(scene, hp.head);
     this.eyes = partImage(scene, hp.eyesOpen);
     this.mouth = partImage(scene, hp.mouth.happy);
+    ensureMudTexture(scene, id);
+    this.mud = partImage(scene, mudPart(id)).setVisible(false).setName('mud');
 
     const slot = (s: OutfitSlot): Phaser.GameObjects.Image => {
       const spec = rig.slots[s];
@@ -123,6 +129,7 @@ export class Giraffe extends Phaser.GameObjects.Container {
       this.slotImages.shoes,
       this.slotImages.dress,
       this.neck,
+      this.mud,
       this.slotImages.necklace,
       this.headGroup,
     ]);
@@ -240,6 +247,30 @@ export class Giraffe extends Phaser.GameObjects.Container {
 
   getOutfitItem(slot: OutfitSlot): string | null {
     return (this.slotImages[slot].getData('item') as string | null | undefined) ?? null;
+  }
+
+  /** World position of an outfit slot's anchor (where its item is drawn), e.g. to undress it. */
+  getOutfitWorldPoint(slot: OutfitSlot): Phaser.Math.Vector2 {
+    const m = this.slotImages[slot].getWorldTransformMatrix();
+    return new Phaser.Math.Vector2(m.tx, m.ty);
+  }
+
+  /** Mud spots on the body and neck (shown while the giraffe is dirty); fades in/out. */
+  setMuddy(muddy: boolean): this {
+    if (muddy === this.muddy) return this;
+    this.muddy = muddy;
+    this.scene.tweens.killTweensOf(this.mud);
+    if (muddy) {
+      this.mud.setVisible(true).setAlpha(0);
+      this.scene.tweens.add({ targets: this.mud, alpha: 1, duration: 400 });
+    } else {
+      this.scene.tweens.add({ targets: this.mud, alpha: 0, duration: 600, onComplete: () => this.mud.setVisible(false) });
+    }
+    return this;
+  }
+
+  get isMuddy(): boolean {
+    return this.muddy;
   }
 
   /** Every slot, for code that needs to walk them (e.g. undressing at the bath). */

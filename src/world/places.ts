@@ -31,6 +31,11 @@ export interface Place {
    * so a giraffe can never hide it.
    */
   basket?: { x: number; y: number };
+  /**
+   * The bath props (pond only), all in the foreground: the corner pile where undressed clothes
+   * are laid, and the rest spots of the scrub brush and the water can.
+   */
+  bath?: { pile: { x: number; y: number }; brush: { x: number; y: number }; water: { x: number; y: number } };
 }
 
 const STATION_Y = Math.round((GROUND_MIN_Y + GROUND_MAX_Y) / 2);
@@ -47,7 +52,19 @@ export const PLACES: readonly Place[] = [
     // Right of the station, clear of the cart's handle when the cart starts (or parks) here.
     basket: { x: 2230, y: GROUND_MAX_Y + 38 },
   },
-  { id: 'pond', activity: 'bath', x: 3200, width: 760, station: { x: 3200, y: STATION_Y } },
+  {
+    id: 'pond',
+    activity: 'bath',
+    x: 3200,
+    width: 760,
+    station: { x: 3200, y: STATION_Y },
+    // Pile in the right-hand corner; tools on the left (clear of a cart parked at the pond).
+    bath: {
+      pile: { x: 3690, y: GROUND_MAX_Y - 10 },
+      brush: { x: 2580, y: GROUND_MAX_Y - 24 },
+      water: { x: 2720, y: GROUND_MAX_Y - 56 },
+    },
+  },
   {
     id: 'playground',
     activity: 'play',

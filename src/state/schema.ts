@@ -9,12 +9,14 @@
  */
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from '../tuning';
 import { START } from '../world/places';
+import { createBathState, normalizeBathState, type BathState } from './bath';
+import { normalizeClothes, normalizeOutfit, STARTING_CLOTHES, STARTING_OUTFITS, type ItemId, type Outfit } from './clothes';
 import { EPOCH_ENV, type SaveEnv } from './clock';
 import { normalizeFoods, STARTING_FOODS, type FoodId } from './foods';
 import { createNeedsState, normalizeNeedsState, type NeedsState } from './needs';
 import { clampCartX, nearestGroundSpot } from './world';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type GiraffeId = 'mommy' | 'baby';
 export const GIRAFFE_IDS: readonly GiraffeId[] = ['mommy', 'baby'];
@@ -28,7 +30,7 @@ export interface Settings {
 }
 
 /**
- * Per-giraffe state. Later milestones add fields here, e.g. outfit slots (M7), boo-boo (M6).
+ * Per-giraffe state. Later milestones add fields here, e.g. boo-boo (M6).
  */
 export interface GiraffeState {
   /** null until the player has picked a name. */
@@ -43,12 +45,18 @@ export interface GiraffeState {
   inCart: boolean;
   /** The thought-bubble need and its timers (wall-clock ms, see clock.ts and needs.ts). */
   needs: NeedsState;
+  /** What the giraffe wears, one item per slot (clothes stay on everywhere except the bath). */
+  outfit: Outfit;
+  /** The bath's clothes pile and whether the giraffe was rinsed since undressing (see bath.ts). */
+  bath: BathState;
 }
 
 /** Things the player owns. Rewards (M8) add to these. */
 export interface Inventory {
   /** Foods in the basket (always includes the starting foods), in FOOD_IDS order. */
   foods: FoodId[];
+  /** Every clothing item owned (worn, in a bath pile, or on a rack), in ITEM_IDS order. */
+  clothes: ItemId[];
 }
 
 export interface CartState {
@@ -62,7 +70,7 @@ export interface GameState {
   giraffes: Record<GiraffeId, GiraffeState>;
   cart: CartState;
   inventory: Inventory;
-  // Later: clothes (M7), unlock progress and met-need counter (M8).
+  // Later: unlock progress and met-need counter (M8).
 }
 
 /**
@@ -78,11 +86,22 @@ export function createDefaultState(env: SaveEnv = EPOCH_ENV): GameState {
       sfxVolume: DEFAULT_SFX_VOLUME,
     },
     giraffes: {
-      mommy: { name: null, position: { ...START.mommy }, inCart: false, needs: createNeedsState(env.now, env.rng) },
-      baby: { name: null, position: { ...START.baby }, inCart: false, needs: createNeedsState(env.now, env.rng) },
+      mommy: defaultGiraffe('mommy', env),
+      baby: defaultGiraffe('baby', env),
     },
     cart: { x: START.cartX },
-    inventory: { foods: [...STARTING_FOODS] },
+    inventory: { foods: [...STARTING_FOODS], clothes: [...STARTING_CLOTHES] },
+  };
+}
+
+function defaultGiraffe(id: GiraffeId, env: SaveEnv): GiraffeState {
+  return {
+    name: null,
+    position: { ...START[id] },
+    inCart: false,
+    needs: createNeedsState(env.now, env.rng),
+    outfit: { ...STARTING_OUTFITS[id] },
+    bath: createBathState(),
   };
 }
 
@@ -121,6 +140,24 @@ export const MIGRATIONS: MigrationChain = {
       ...raw,
       giraffes: { ...giraffes, mommy: upgrade('mommy'), baby: upgrade('baby') },
       inventory: { foods: [...STARTING_FOODS] },
+    };
+  },
+  /**
+   * v3 → v4 (M3): clothes. Both giraffes own and wear their starting hat and bow; the bath pile
+   * starts empty.
+   */
+  3: (raw) => {
+    const giraffes = isRecord(raw.giraffes) ? raw.giraffes : {};
+    const upgrade = (id: GiraffeId): RawSave => ({
+      ...(isRecord(giraffes[id]) ? giraffes[id] : {}),
+      outfit: { ...STARTING_OUTFITS[id] },
+      bath: createBathState(),
+    });
+    const inventory = isRecord(raw.inventory) ? raw.inventory : {};
+    return {
+      ...raw,
+      giraffes: { ...giraffes, mommy: upgrade('mommy'), baby: upgrade('baby') },
+      inventory: { ...inventory, clothes: [...STARTING_CLOTHES] },
     };
   },
 };
@@ -172,6 +209,16 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
   const defaults = createDefaultState(env);
   const settings = isRecord(raw.settings) ? raw.settings : {};
   const giraffes = isRecord(raw.giraffes) ? raw.giraffes : {};
+  const inventory = isRecord(raw.inventory) ? raw.inventory : {};
+  const clothes = normalizeClothes(inventory.clothes);
+  /** Each item is worn or piled at most once; outfits win over piles, mommy over baby. */
+  const taken = new Set<ItemId>();
+  const outfits = {} as Record<GiraffeId, Outfit>;
+  for (const id of GIRAFFE_IDS) {
+    const g = isRecord(giraffes[id]) ? giraffes[id] : {};
+    // A save without the field gets the starting outfit; an empty outfit stays empty.
+    outfits[id] = normalizeOutfit('outfit' in g ? g.outfit : defaults.giraffes[id].outfit, id, clothes, taken);
+  }
 
   const giraffeState = (id: GiraffeId): GiraffeState => {
     const g = isRecord(giraffes[id]) ? giraffes[id] : {};
@@ -185,10 +232,11 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
       position,
       inCart: g.inCart === true,
       needs: normalizeNeedsState(g.needs, env.now, env.rng),
+      outfit: outfits[id],
+      bath: normalizeBathState(g.bath, id, clothes, taken),
     };
   };
   const cart = isRecord(raw.cart) ? raw.cart : {};
-  const inventory = isRecord(raw.inventory) ? raw.inventory : {};
 
   return {
     version: SAVE_VERSION,
@@ -202,7 +250,7 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
       baby: giraffeState('baby'),
     },
     cart: { x: typeof cart.x === 'number' ? clampCartX(cart.x) : defaults.cart.x },
-    inventory: { foods: normalizeFoods(inventory.foods) },
+    inventory: { foods: normalizeFoods(inventory.foods), clothes },
   };
 }
 

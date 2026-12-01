@@ -43,3 +43,22 @@ Reload: the bubbles and names are still there.
 - Liked:
 - Changed / asked for:
 - How often should bubbles come (now every 1–2 minutes)? Is the mouth target easy to hit?
+
+## M3: Bath (pond)
+
+_To be filled by the designer._
+
+Try: both giraffes now start in a sun hat and a bow. Wait for a mud bubble (or, in a dev build, run
+`__giraffe.forceNeed('mommy', 'dirty')`): she gets mud spots. Bring her to the pond and lift her out
+of the cart (giraffes in the cart don't get a bath). Drag the sparkly hat and bow off: they fold and
+land on the pink towel in the corner. The brush starts bouncing: scrub her until she's bubbly. Then
+the watering can bounces: pour until the bubbles are gone (splash, giggle, heart, mud gone). The
+clothes on the towel bounce: drag them back on (mommy's things don't fit baby: they wiggle and hop
+back). Try it with the baby too, or both at once. Reload in the middle: the clothes stay on the towel.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- Is the scrub/rinse amount right (now 60% soapy, then nearly all rinsed)? Are the bouncing hints clear?
+- Should the clothes go back on by themselves if the giraffe leaves the pond without re-dressing?

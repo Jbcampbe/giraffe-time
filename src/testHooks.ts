@@ -9,6 +9,9 @@ import { SceneKeys } from './scenes/keys';
 import type { NamePicker } from './scenes/NamePicker';
 import type { Hud } from './scenes/ui/Hud';
 import type { World } from './scenes/World';
+import type { BathTool } from './scenes/activities/Bath';
+import type { BathStep } from './state/bath';
+import { CLOTHING_SLOTS, type ClothingSlot, type ItemId } from './state/clothes';
 import type { FoodId } from './state/foods';
 import type { NeedKind } from './state/needs';
 import { forceNeed, needsTick } from './state/needsActions';
@@ -76,6 +79,26 @@ export interface GiraffeTestHooks {
   basketFoodPoint(food: FoodId): Point | null;
   /** Page coordinates of a leaf cluster on a food tree (index over all trees), or null. */
   treeLeafPoint(index: number): Point | null;
+
+  // --- M3: bath ------------------------------------------------------------------
+  /** Puts a giraffe on a ground spot (out of the cart), as if dragged there. */
+  placeGiraffe(id: GiraffeId, x: number, y: number): void;
+  /** Scrolls the World camera so world x is in the middle of the screen. */
+  centerCameraOn(x: number): void;
+  /** The giraffe's bath: whether it is in the bath, its step, bubble coverage (0..1). */
+  bathStatus(id: GiraffeId): { atBath: boolean; step: BathStep | null; coverage: number; scrubbed: boolean; bubbles: number } | null;
+  /** Page points over every body cell of a bathing giraffe, in a zigzag (a scrub/rinse stroke). */
+  bathStrokePath(id: GiraffeId): Point[];
+  /** Page coordinates of a bath tool's resting spot (its working point: bristles / rose). */
+  bathToolPoint(tool: BathTool): Point | null;
+  /** Page coordinates of the clothes pile (towel). */
+  pilePoint(): Point | null;
+  /** Page coordinates of an item lying on the pile, or null. */
+  pileItemPoint(item: ItemId): Point | null;
+  /** Page coordinates of a worn item that can be taken off right now (undress step), or null. */
+  wornItemPoint(id: GiraffeId, slot: ClothingSlot): Point | null;
+  /** What the giraffe shows: item texture per outfit slot, and mud spots. */
+  giraffeOutfit(id: GiraffeId): { slots: Partial<Record<ClothingSlot, string>>; muddy: boolean } | null;
 }
 
 declare global {
@@ -169,6 +192,42 @@ export function installTestHooks(game: Phaser.Game): void {
     treeLeafPoint(index) {
       const p = world()?.feeding?.treeLeafPoints()[index];
       return p ? worldToPage(p) : null;
+    },
+
+    placeGiraffe: (id, x, y) => world()?.placeGiraffe(id, x, y),
+    centerCameraOn(x) {
+      const cam = world()?.cameras.main;
+      if (!cam) return;
+      cam.centerOn(x, cam.height / 2);
+      cam.scrollX = cam.clampX(cam.scrollX);
+    },
+    bathStatus: (id) => world()?.bath?.status(id) ?? null,
+    bathStrokePath: (id) => (world()?.bath?.strokePath(id) ?? []).map(worldToPage),
+    bathToolPoint(tool) {
+      const p = world()?.bath?.toolPoint(tool);
+      return p ? worldToPage(p) : null;
+    },
+    pilePoint() {
+      const p = world()?.bath?.pilePoint();
+      return p ? worldToPage(p) : null;
+    },
+    pileItemPoint(item) {
+      const p = world()?.bath?.pileItemPoint(item);
+      return p ? worldToPage(p) : null;
+    },
+    wornItemPoint(id, slot) {
+      const p = world()?.bath?.wornItemPoint(id, slot);
+      return p ? worldToPage(p) : null;
+    },
+    giraffeOutfit(id) {
+      const g = world()?.giraffes?.[id];
+      if (!g) return null;
+      const slots: Partial<Record<ClothingSlot, string>> = {};
+      for (const slot of CLOTHING_SLOTS) {
+        const item = g.getOutfitItem(slot);
+        if (item) slots[slot] = item;
+      }
+      return { slots, muddy: g.isMuddy };
     },
   };
 }

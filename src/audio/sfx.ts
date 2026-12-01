@@ -27,6 +27,12 @@ export const SOUNDS = {
   'need.met': { bus: 'sfx', files: [] },
   'bath.scrub': { bus: 'sfx', files: [] },
   'bath.splash': { bus: 'sfx', files: [] },
+  /** An undressed item folds and lands on the pile. */
+  'bath.fold': { bus: 'sfx', files: [] },
+  /** A pile item goes back on. */
+  'bath.dress': { bus: 'sfx', files: [] },
+  /** Gentle "doesn't fit" (wrong-size clothes). */
+  'bath.nope': { bus: 'sfx', files: [] },
   'slide.wheee': { bus: 'sfx', files: [] },
   'slide.land': { bus: 'sfx', files: [] },
   'swing.squeak': { bus: 'sfx', files: [], loop: true },

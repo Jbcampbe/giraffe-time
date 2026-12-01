@@ -3,8 +3,9 @@
  * Its API is locked after M2 (milestones M3–M7 build on it in parallel): add options, don't
  * change existing ones.
  *
- * Kinds in use: 'giraffe' (World), 'cart-handle' (Cart), 'food' (Feeding, data: FoodDragData).
- * Drop-zone ids in use: 'cart', 'mouth:<giraffeId>'.
+ * Kinds in use: 'giraffe' (World), 'cart-handle' (Cart), 'food' (Feeding, data: FoodDragData),
+ * 'clothing' (Bath, data: ClothingDragData), 'bath-tool' (Bath brush / watering can).
+ * Drop-zone ids in use: 'cart', 'mouth:<giraffeId>', 'bath:pile', 'body:<giraffeId>'.
  *
  * - Pointer events only, so touch and mouse behave the same.
  * - Hit areas are at least MIN_HIT_AREA_PX square.

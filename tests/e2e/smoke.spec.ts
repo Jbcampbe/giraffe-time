@@ -187,3 +187,115 @@ test('M2: hungry baby → drag an apple to her mouth → need met → reload kee
     .poll(() => page.evaluate(() => window.__giraffe!.giraffeLook('mommy')))
     .toMatchObject({ need: 'hungry', mood: 'sad' });
 });
+
+/**
+ * Presses at `from`, then moves through `points` (a stroke) until `done()` holds (checked every
+ * few points), then lets go. Headless rendering is slow, so keep strokes short.
+ */
+async function stroke(page: Page, from: Pt, points: Pt[], done: () => Promise<boolean>): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  for (let i = 0; i < points.length; i++) {
+    await page.mouse.move(points[i]!.x, points[i]!.y, { steps: 2 });
+    if (i % 4 === 3 && (await done())) break;
+  }
+  await page.mouse.up();
+}
+
+test('M3: dirty mommy at the pond → undress → scrub → rinse → need met → re-dress → reload keeps outfit', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto('./');
+  await page.waitForFunction(() => window.__giraffe?.isNamePickerOpen() === true);
+  const rose = await page.evaluate(() => window.__giraffe!.nameTilePoint('mommy', 1)!);
+  await page.mouse.click(rose.x, rose.y);
+  await page.locator('input[data-giraffe="baby"]').fill('Dot');
+  const confirm = await page.evaluate(() => window.__giraffe!.nameConfirmPoint()!);
+  await page.mouse.click(confirm.x, confirm.y);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.isNamePickerOpen())).toBe(false);
+
+  // A fresh save: both giraffes wear their starting hat and bow.
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.mommy.outfit)).toEqual({
+    hat: 'hat.sun.mommy',
+    bow: 'bow.pink.mommy',
+  });
+  expect(await page.evaluate(() => window.__giraffe!.giraffeOutfit('baby')!.slots)).toEqual({
+    hat: 'clothes.hat.sun.baby',
+    bow: 'clothes.bow.pink.baby',
+  });
+
+  // Mommy gets dirty (mud spots) and goes to the pond.
+  await page.evaluate(() => window.__giraffe!.forceNeed('mommy', 'dirty'));
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.giraffeOutfit('mommy')!.muddy)).toBe(true);
+  await page.evaluate(() => {
+    const h = window.__giraffe!;
+    const pond = h.placeStation('pond');
+    h.placeGiraffe('mommy', pond.x, pond.y);
+    h.centerCameraOn(pond.x);
+  });
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.bathStatus('mommy'))).toMatchObject({ atBath: true, step: 'undress' });
+  // Baby stayed home: no bath for her.
+  expect(await page.evaluate(() => window.__giraffe!.bathStatus('baby')!.atBath)).toBe(false);
+
+  // 1. Undress: the hat onto the towel, the bow just anywhere away from her: both fold onto the pile.
+  const hat = await page.evaluate(() => window.__giraffe!.wornItemPoint('mommy', 'hat')!);
+  const pile = await page.evaluate(() => window.__giraffe!.pilePoint()!);
+  await drag(page, hat, pile);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.pileItemPoint('hat.sun.mommy'))).not.toBeNull();
+  const bow = await page.evaluate(() => window.__giraffe!.wornItemPoint('mommy', 'bow')!);
+  const away = await page.evaluate(() => window.__giraffe!.worldToPage({ x: 2850, y: 760 }));
+  await drag(page, bow, away);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.pileItemPoint('bow.pink.mommy'))).not.toBeNull();
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.mommy)).toMatchObject({
+    outfit: {},
+    bath: { pile: ['hat.sun.mommy', 'bow.pink.mommy'], rinsed: false },
+  });
+  expect(await page.evaluate(() => window.__giraffe!.giraffeOutfit('mommy')!.slots)).toEqual({});
+  expect(await page.evaluate(() => window.__giraffe!.bathStatus('mommy')!.step)).toBe('scrub');
+
+  // 2. Scrub all over with the brush until she's soapy.
+  const brush = await page.evaluate(() => window.__giraffe!.bathToolPoint('brush')!);
+  const cells = await page.evaluate(() => window.__giraffe!.bathStrokePath('mommy'));
+  expect(cells.length).toBeGreaterThan(10);
+  // The brush and the water cover a few cells at a time: every other cell center is plenty.
+  const path = cells.filter((_, i) => i % 2 === 0);
+
+  await stroke(page, brush, path, async () => (await page.evaluate(() => window.__giraffe!.bathStatus('mommy')!.scrubbed)));
+  const soapy = await page.evaluate(() => window.__giraffe!.bathStatus('mommy')!);
+  expect(soapy.coverage).toBeGreaterThanOrEqual(0.6);
+  expect(soapy).toMatchObject({ scrubbed: true, step: 'rinse' });
+  expect(soapy.bubbles).toBeGreaterThan(0);
+  // Still dirty until rinsed.
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.mommy.needs.active)).toBe('dirty');
+
+  // 3. Rinse with the watering can: bubbles gone, need met, mud gone.
+  const water = await page.evaluate(() => window.__giraffe!.bathToolPoint('water')!);
+  await stroke(page, water, path, async () => (await page.evaluate(() => window.__giraffe!.getState().giraffes.mommy.bath.rinsed)));
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.getState().giraffes.mommy.needs.active)).toBeNull();
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.mommy.needs.lastResolved)).toBe('dirty');
+  expect(await page.evaluate(() => window.__giraffe!.bathStatus('mommy'))).toMatchObject({ step: 'redress', bubbles: 0 });
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.giraffeOutfit('mommy')!.muddy)).toBe(false);
+
+  // 4. Re-dress: drag both items from the pile back onto her.
+  for (const item of ['hat.sun.mommy', 'bow.pink.mommy'] as const) {
+    const from = await page.evaluate((i) => window.__giraffe!.pileItemPoint(i)!, item);
+    const to = await page.evaluate(() => window.__giraffe!.mouthPoint('mommy')!);
+    await drag(page, from, to);
+    await expect.poll(() => page.evaluate((i) => window.__giraffe!.pileItemPoint(i), item)).toBeNull();
+  }
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.mommy)).toMatchObject({
+    outfit: { hat: 'hat.sun.mommy', bow: 'bow.pink.mommy' },
+    bath: { pile: [], rinsed: true },
+  });
+  expect(await page.evaluate(() => window.__giraffe!.bathStatus('mommy')!.step)).toBe('undress');
+  await page.evaluate(() => window.__giraffe!.flushSave());
+
+  await page.reload();
+  await page.waitForFunction(() => window.__giraffe?.giraffeOutfit('mommy') != null && window.__giraffe.renameButtonPoint() != null);
+  const after = await page.evaluate(() => window.__giraffe!.getState().giraffes.mommy);
+  expect(after.outfit).toEqual({ hat: 'hat.sun.mommy', bow: 'bow.pink.mommy' });
+  expect(after.needs.active).toBeNull();
+  expect(await page.evaluate(() => window.__giraffe!.giraffeOutfit('mommy')!.slots)).toEqual({
+    hat: 'clothes.hat.sun.mommy',
+    bow: 'clothes.bow.pink.mommy',
+  });
+});

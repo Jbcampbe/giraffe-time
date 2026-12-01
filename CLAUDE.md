@@ -34,6 +34,12 @@ Change requests from the designer go into the design doc first, then into code.
   needs that may appear: each activity milestone appends its need (M3 `'dirty'`, M4 `'sleepy'`,
   M5 `'bored'`); `'hurt'` never ticks (boo-boos, M6). `ACTIVITY_RESOLVES` maps activity → need.
 - `src/state/foods.ts`: `FoodId`, `FOOD_IDS`, `STARTING_FOODS`; the basket shows `inventory.foods`.
+- `src/state/clothes.ts`: clothes catalog (`CLOTHES`: slot, size `'mommy'|'baby'`, art key), `STARTING_CLOTHES`,
+  `STARTING_OUTFITS` (both start wearing a hat + bow). State: `giraffes[id].outfit` (slot → item) and
+  `inventory.clothes`. Art in `src/entities/clothesArt.ts`; `World` applies outfits to the rig.
+- `src/state/bath.ts`: pure bath rules: `isAtBath` (standing in the pond, not in the cart), `bathStep`
+  (undress → scrub → rinse → redress), pile reducers (`giraffes[id].bath = { pile, rinsed }`, saved so a
+  reload mid-bath keeps the clothes) and the scrub/rinse coverage grid (`BATH_*` in tuning.ts).
 - `src/systems/NeedsDriver.ts`: dispatches `needs/tick` about once a second (`NEED_TICK_MS`).
 - `src/state/persistence.ts`: idb-keyval with localStorage fallback, debounced autosave.
 - `src/audio/sfx.ts`: named sound map (`SOUNDS`), music/sfx buses, mute. Missing assets are no-ops;
@@ -42,6 +48,8 @@ Change requests from the designer go into the design doc first, then into code.
 - `src/world/places.ts`: the 6 places (x, width, station, food trees) and start positions; pure data.
   `src/world/namePresets.ts`: preset names + picture ids for the name picker.
 - `src/entities/needIcons.ts`: `NEED_ICON` (need → bubble icon texture key `icon.need.<kind>`) + placeholder art.
+- `src/scenes/activities/Bath.ts`: the pond bath (towel pile, brush, watering can, bubbles); art in
+  `src/entities/bathArt.ts` (also the mud layer `Giraffe.setMuddy` shows while 'dirty').
 - `src/scenes/activities/Feeding.ts`: the food basket (savanna, `PLACES[].basket`) and leaf clusters on
   every food tree; mouth drop zones `mouth:<id>`. `foodArt.ts` holds food/basket art and crunch sounds.
 - `src/entities/Draggable.ts`: the shared drag/drop helper (`new Draggable(scene, target, opts)`,
@@ -50,7 +58,8 @@ Change requests from the designer go into the design doc first, then into code.
 - `src/scenes/`: `Boot → Preload → World` (scrolling world, camera pan in `CameraPan.ts`, art in
   `worldArt.ts`), `NamePicker` overlay above it, and `ui/Hud` on top of everything.
 - `src/testHooks.ts`: `window.__giraffe` (dev and e2e builds only) for Playwright. Includes
-  `forceNeed(id, kind)` and `tickNeeds()` to drive needs from the console or a test.
+  `forceNeed(id, kind)` and `tickNeeds()` to drive needs from the console or a test, and (M3)
+  `placeGiraffe`, `centerCameraOn`, `bathStatus`, `bathStrokePath`, pile/tool/worn-item points.
 
 ## Time and randomness (game state)
 

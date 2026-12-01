@@ -12,6 +12,8 @@
  * Adding an action: add it to the union, handle it in `reduce` (the exhaustiveness check fails
  * the build otherwise), and unit-test it in tests/unit/store.test.ts.
  */
+import { markRinsed, redressFromPile, undressToPile } from './bath';
+import type { ClothingSlot, ItemId } from './clothes';
 import {
   ACTIVITY_RESOLVES,
   addHurt,
@@ -48,7 +50,13 @@ export type Action =
    */
   | { type: 'needs/activityDone'; id: GiraffeId; activity: Activity; now: number; seed: number }
   /** Shows `kind` right away, replacing any current need (dev/test hook; 'hurt' = a boo-boo). */
-  | { type: 'needs/force'; id: GiraffeId; kind: NeedKind; now: number };
+  | { type: 'needs/force'; id: GiraffeId; kind: NeedKind; now: number }
+  /** Bath step 1: take the item in `slot` off and lay it on the giraffe's pile (only at the pond). */
+  | { type: 'bath/undress'; id: GiraffeId; slot: ClothingSlot }
+  /** Bath step 3 done: the giraffe is rinsed, so its pile may go back on (only at the pond). */
+  | { type: 'bath/rinsed'; id: GiraffeId }
+  /** Bath step 4: put `item` from the giraffe's pile back on (after rinsing, right size only). */
+  | { type: 'bath/redress'; id: GiraffeId; item: ItemId };
 
 export type Listener = (state: GameState, prev: GameState, action: Action) => void;
 
@@ -66,6 +74,12 @@ function withNeeds(state: GameState, id: GiraffeId, needs: NeedsState): GameStat
   const g = state.giraffes[id];
   if (g.needs === needs) return state;
   return { ...state, giraffes: { ...state.giraffes, [id]: { ...g, needs } } };
+}
+
+/** Replaces one giraffe's state, keeping the same state object when nothing changed. */
+function withGiraffe(state: GameState, id: GiraffeId, g: GameState['giraffes'][GiraffeId]): GameState {
+  if (state.giraffes[id] === g) return state;
+  return { ...state, giraffes: { ...state.giraffes, [id]: g } };
 }
 
 /** Pure reducer: returns a new state (or the same object when nothing changed). */
@@ -127,6 +141,12 @@ export function reduce(state: GameState, action: Action): GameState {
       if (current.active === action.kind) return state;
       return withNeeds(state, action.id, { ...current, active: action.kind, activeSince: action.now });
     }
+    case 'bath/undress':
+      return withGiraffe(state, action.id, undressToPile(state.giraffes[action.id], action.slot));
+    case 'bath/rinsed':
+      return withGiraffe(state, action.id, markRinsed(state.giraffes[action.id]));
+    case 'bath/redress':
+      return withGiraffe(state, action.id, redressFromPile(state.giraffes[action.id], action.id, action.item));
     default: {
       // Exhaustiveness check: a new Action without a case is a type error here.
       const exhaustive: never = action;

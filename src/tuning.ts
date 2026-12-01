@@ -28,6 +28,28 @@ export const TREE_LEAF_REGROW_MS = 1_500;
 /** The happy "need met" giggle and heart come this long after the first bite. */
 export const NEED_MET_DELAY_MS = 450;
 
+// --- Bath (pond) ----------------------------------------------------------
+/** Scrubbing is done once this share of the body is soapy (coverage grid, see state/bath.ts). */
+export const BATH_SCRUB_COVERAGE = 0.6;
+/** Rinsing is done once at most this share of the body is still soapy. */
+export const BATH_RINSE_LEFTOVER = 0.12;
+/** Size of a coverage grid cell (game px). */
+export const BATH_GRID_CELL_PX = 36;
+/** The brush soaps cells within this radius of the pointer... */
+export const BATH_BRUSH_RADIUS = 70;
+/** ...and the water rinses cells within this radius. */
+export const BATH_RINSE_RADIUS = 95;
+/** Bubbles per newly soapy cell. */
+export const BATH_BUBBLES_PER_CELL = 2;
+/** At most one scrub / splash sound this often while dragging a tool. */
+export const BATH_TOOL_SOUND_MS = 260;
+/** A worn item dropped at least this far from its giraffe's body (game px) goes to the pile too. */
+export const BATH_UNDRESS_DROP_DISTANCE = 90;
+/** A pile item dropped within this distance of its giraffe's body is put back on. */
+export const BATH_REDRESS_DROP_MARGIN = 40;
+/** The fold animation before an item flies to the pile. */
+export const BATH_FOLD_MS = 360;
+
 // --- Boo-boos -------------------------------------------------------------
 /** Chance of a boo-boo per tree-bark meal. */
 export const BOOBOO_CHANCE_TREE_BARK_MEAL = 0.05;

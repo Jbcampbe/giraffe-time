@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import { app } from '../context';
 import { Cart } from '../entities/Cart';
+import { ensureClothesTextures } from '../entities/clothesArt';
 import { Draggable } from '../entities/Draggable';
 import { Giraffe } from '../entities/Giraffe';
+import { CLOTHES, CLOTHING_SLOTS } from '../state/clothes';
 import { moodOf } from '../state/needs';
 import { GIRAFFE_IDS, type GameState, type GiraffeId } from '../state/schema';
 import { startNeedsDriver } from '../systems/NeedsDriver';
 import { isValidGiraffeSpot, nearestGroundSpot, walkDurationMs } from '../state/world';
 import { GAME_HEIGHT, WORLD_WIDTH } from '../tuning';
+import { Bath } from './activities/Bath';
 import { Feeding } from './activities/Feeding';
 import { CameraPan } from './CameraPan';
 import { SceneKeys } from './keys';
@@ -23,6 +26,7 @@ export class World extends Phaser.Scene {
   cart!: Cart;
   cameraPan!: CameraPan;
   feeding!: Feeding;
+  bath!: Bath;
   private draggables: Draggable[] = [];
 
   constructor() {
@@ -46,16 +50,20 @@ export class World extends Phaser.Scene {
       return new Giraffe(this, id, g.position.x, g.position.y).setDepth(g.position.y);
     };
     this.giraffes = { mommy: make('mommy'), baby: make('baby') };
+    ensureClothesTextures(this);
     for (const id of GIRAFFE_IDS) {
       const giraffe = this.giraffes[id];
       this.applyName(giraffe, state);
       this.applyNeeds(giraffe, state);
+      this.applyOutfit(giraffe, state);
       if (state.giraffes[id].inCart) this.cart.addRider(giraffe);
       this.draggables.push(this.makeGiraffeDraggable(giraffe));
     }
 
     this.feeding = new Feeding(this, this.giraffes);
     this.feeding.setFoods(state.inventory.foods);
+    this.bath = new Bath(this, this.giraffes);
+    this.bath.setPiles(state);
 
     // Start looking at mommy and the cart (so its handle isn't at the screen edge).
     const lookX = (this.giraffes.mommy.x + this.cart.x) / 2;
@@ -65,8 +73,10 @@ export class World extends Phaser.Scene {
       for (const id of GIRAFFE_IDS) {
         if (next.giraffes[id].name !== prev.giraffes[id].name) this.applyName(this.giraffes[id], next);
         if (next.giraffes[id].needs !== prev.giraffes[id].needs) this.applyNeeds(this.giraffes[id], next);
+        if (next.giraffes[id].outfit !== prev.giraffes[id].outfit) this.applyOutfit(this.giraffes[id], next);
       }
       if (next.inventory !== prev.inventory) this.feeding.setFoods(next.inventory.foods);
+      if (GIRAFFE_IDS.some((id) => next.giraffes[id].bath !== prev.giraffes[id].bath)) this.bath.setPiles(next);
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unsubscribe);
 
@@ -85,7 +95,30 @@ export class World extends Phaser.Scene {
   /** Thought bubble + face from the giraffe's needs (sad while a need is unmet). */
   private applyNeeds(giraffe: Giraffe, state: GameState): void {
     const needs = state.giraffes[giraffe.id].needs;
-    giraffe.setNeed(needs.active).setMood(moodOf(needs));
+    giraffe.setNeed(needs.active).setMood(moodOf(needs)).setMuddy(needs.active === 'dirty');
+  }
+
+  /** Clothes from state: they stay on everywhere (only the bath takes them off). */
+  private applyOutfit(giraffe: Giraffe, state: GameState): void {
+    const outfit = state.giraffes[giraffe.id].outfit;
+    for (const slot of CLOTHING_SLOTS) {
+      const item = outfit[slot];
+      giraffe.setOutfitItem(slot, item ? CLOTHES[item].art : null);
+    }
+  }
+
+  /**
+   * Puts a giraffe straight onto a ground spot (taking it out of the cart): the same outcome as
+   * dragging it there. Used by test hooks.
+   */
+  placeGiraffe(id: GiraffeId, x: number, y: number): void {
+    const { store } = app();
+    const giraffe = this.giraffes[id];
+    if (this.cart.hasRider(giraffe)) this.cart.removeRider(giraffe);
+    giraffe.stopWalking();
+    store.dispatch({ type: 'giraffe/place', id, x, y });
+    const p = store.getState().giraffes[id].position;
+    giraffe.setPosition(p.x, p.y).setDepth(p.y).setNameTagVisible(true);
   }
 
   private makeGiraffeDraggable(giraffe: Giraffe): Draggable {

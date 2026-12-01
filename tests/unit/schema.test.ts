@@ -8,6 +8,7 @@ import {
   type MigrationChain,
 } from '../../src/state/schema';
 import { EPOCH_ENV } from '../../src/state/clock';
+import { STARTING_CLOTHES, STARTING_OUTFITS } from '../../src/state/clothes';
 import { STARTING_FOODS } from '../../src/state/foods';
 import { normalizeNeedsState } from '../../src/state/needs';
 import { CART_MIN_X, GROUND_MIN_Y, NEED_INTERVAL_MAX_MS, NEED_INTERVAL_MIN_MS } from '../../src/tuning';
@@ -145,7 +146,7 @@ describe('v2 → v3 migration (needs + food basket)', () => {
 
   it('keeps everything from v2 and adds fresh needs timed from the load time', () => {
     const result = migrate(structuredClone(v2), MIGRATIONS, env);
-    expect(result.version).toBe(3);
+    expect(result.version).toBe(SAVE_VERSION);
     expect(result.settings).toEqual(v2.settings);
     expect(result.cart).toEqual(v2.cart);
     expect(result.giraffes.mommy).toMatchObject(v2.giraffes.mommy);
@@ -211,5 +212,100 @@ describe('v3 needs + inventory normalization', () => {
 
   it('missing inventory gets the starting foods', () => {
     expect(migrate({ version: SAVE_VERSION }, MIGRATIONS, env).inventory.foods).toEqual([...STARTING_FOODS]);
+  });
+});
+
+describe('v3 → v4 migration (clothes + bath pile)', () => {
+  const v3 = {
+    version: 3,
+    settings: { muted: false, musicVolume: 0.3, sfxVolume: 0.4 },
+    giraffes: {
+      mommy: {
+        name: 'Rosie',
+        position: { x: 3000, y: 900 },
+        inCart: false,
+        needs: { active: 'hungry', activeSince: 10, nextNeedAt: 20, lastResolved: null },
+      },
+      baby: { name: 'Dot', position: { x: 3100, y: 950 }, inCart: true },
+    },
+    cart: { x: 3200 },
+    inventory: { foods: ['leaves', 'apple', 'carrot'] },
+  };
+  const env = { now: 1_000, rng: () => 0.5 };
+
+  it('keeps everything from v3, adds the starting clothes, and dresses both giraffes', () => {
+    const result = migrate(structuredClone(v3), MIGRATIONS, env);
+    expect(result.version).toBe(4);
+    expect(result.giraffes.mommy).toMatchObject({ name: 'Rosie', position: v3.giraffes.mommy.position });
+    expect(result.giraffes.mommy.needs.active).toBe('hungry');
+    expect(result.giraffes.baby).toMatchObject({ name: 'Dot', inCart: true });
+    expect(result.inventory).toEqual({ foods: ['leaves', 'apple', 'carrot'], clothes: [...STARTING_CLOTHES] });
+    expect(result.giraffes.mommy.outfit).toEqual(STARTING_OUTFITS.mommy);
+    expect(result.giraffes.baby.outfit).toEqual(STARTING_OUTFITS.baby);
+    expect(result.giraffes.mommy.bath).toEqual({ pile: [], rinsed: false });
+  });
+
+  it('the step itself adds outfit, bath and inventory.clothes', () => {
+    const raw = MIGRATIONS[3]!(structuredClone(v3), env) as {
+      giraffes: Record<string, { outfit: unknown; bath: unknown; name: unknown }>;
+      inventory: { foods: unknown; clothes: unknown };
+    };
+    expect(raw.giraffes.mommy!.outfit).toEqual({ hat: 'hat.sun.mommy', bow: 'bow.pink.mommy' });
+    expect(raw.giraffes.baby!.bath).toEqual({ pile: [], rinsed: false });
+    expect(raw.giraffes.mommy!.name).toBe('Rosie');
+    expect(raw.inventory).toEqual({ foods: ['leaves', 'apple', 'carrot'], clothes: [...STARTING_CLOTHES] });
+  });
+
+  it('upgrades a v1 save all the way to dressed giraffes', () => {
+    const result = migrate({ version: 1 }, MIGRATIONS, env);
+    expect(result.giraffes.baby.outfit).toEqual(STARTING_OUTFITS.baby);
+    expect(result.inventory.clothes).toEqual([...STARTING_CLOTHES]);
+  });
+});
+
+describe('v4 clothes + bath normalization', () => {
+  it('round-trips an undressed giraffe with a pile mid-bath', () => {
+    const state = createDefaultState();
+    state.giraffes.mommy.outfit = { bow: 'bow.pink.mommy' };
+    state.giraffes.mommy.bath = { pile: ['hat.sun.mommy'], rinsed: true };
+    state.giraffes.baby.outfit = {};
+    expect(migrate(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+
+  it('a missing outfit gets the starting outfit, an empty one stays empty', () => {
+    const result = migrate({ version: SAVE_VERSION, giraffes: { mommy: {}, baby: { outfit: {} } } });
+    expect(result.giraffes.mommy.outfit).toEqual(STARTING_OUTFITS.mommy);
+    expect(result.giraffes.baby.outfit).toEqual({});
+  });
+
+  it('drops wrong-size, wrong-slot, unknown, duplicated and unowned items', () => {
+    const result = migrate({
+      version: SAVE_VERSION,
+      giraffes: {
+        mommy: {
+          outfit: { hat: 'hat.sun.baby', bow: 'hat.sun.mommy', dress: 'gown' },
+          bath: { pile: ['hat.sun.mommy', 'hat.sun.mommy', 'bow.pink.baby', 'bow.pink.mommy', 7], rinsed: 'yes' },
+        },
+        baby: {
+          outfit: { hat: 'hat.sun.baby', bow: 'bow.pink.baby' },
+          bath: { pile: ['hat.sun.baby'] }, // already worn
+        },
+      },
+      inventory: { clothes: ['crown', 'hat.sun.baby'] },
+    });
+    expect(result.giraffes.mommy.outfit).toEqual({});
+    expect(result.giraffes.mommy.bath).toEqual({ pile: ['hat.sun.mommy', 'bow.pink.mommy'], rinsed: false });
+    expect(result.giraffes.baby.outfit).toEqual({ hat: 'hat.sun.baby', bow: 'bow.pink.baby' });
+    expect(result.giraffes.baby.bath.pile).toEqual([]);
+    expect(result.inventory.clothes).toEqual([...STARTING_CLOTHES]);
+  });
+
+  it('an item worn and also piled keeps the worn copy', () => {
+    const result = migrate({
+      version: SAVE_VERSION,
+      giraffes: { mommy: { outfit: { hat: 'hat.sun.mommy' }, bath: { pile: ['hat.sun.mommy'] } } },
+    });
+    expect(result.giraffes.mommy.outfit).toEqual({ hat: 'hat.sun.mommy' });
+    expect(result.giraffes.mommy.bath.pile).toEqual([]);
   });
 });
