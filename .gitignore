@@ -10,3 +10,4 @@ blob-report/
 .vite/
 *.tsbuildinfo
 dist-e2e/
+dist-perf/

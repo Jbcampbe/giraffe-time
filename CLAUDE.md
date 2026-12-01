@@ -23,7 +23,8 @@ Change requests from the designer go into the design doc first, then into code.
 ## Code map
 
 - `src/main.ts`: loads the save, starts autosave, sets the app context, creates the Phaser game
-  (Scale.FIT, 1920×1080).
+  (Scale.FIT, 1920×1080), and fades out the HTML splash in `index.html` once World is up (M10).
+  Phaser builds into its own chunk (`vite.config.ts`). Hosting, install and CI: `docs/release.md`.
 - `src/context.ts`: `app()` returns `{ store, sfx, autosave }` for scenes.
 - `src/state/schema.ts`: `GameState`, `SAVE_VERSION`, `createDefaultState()`, `migrate()`.
   To change the save shape: bump `SAVE_VERSION`, add a migration keyed by the old version,

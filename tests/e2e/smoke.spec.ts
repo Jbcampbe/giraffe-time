@@ -15,6 +15,8 @@ test('boot → tap mute → reload → still muted', async ({ page }) => {
   await page.goto('./');
   await waitForHud(page);
   expect(await page.evaluate(() => window.__giraffe!.isSceneActive('World'))).toBe(true);
+  // M10: the HTML splash fades out once the world is up, so it never blocks taps.
+  await expect(page.locator('#splash')).toHaveCount(0);
   expect(await isMuted(page)).toEqual({ store: false, sound: false });
 
   const point = await page.evaluate(() => window.__giraffe!.muteButtonPoint()!);

@@ -7,6 +7,12 @@ export default defineConfig({
   build: {
     // Phaser alone is ~1.2 MB minified; that is expected.
     chunkSizeWarningLimit: 2000,
+    rollupOptions: {
+      output: {
+        // Phaser in its own file: it rarely changes, so an update re-downloads only the game code.
+        manualChunks: (id) => (id.includes('node_modules/phaser') ? 'phaser' : undefined),
+      },
+    },
   },
   plugins: [
     VitePWA({

@@ -3,6 +3,7 @@ import { createSfx } from './audio/sfx';
 import { setAppContext } from './context';
 import { Boot } from './scenes/Boot';
 import { NamePicker } from './scenes/NamePicker';
+import { SceneKeys } from './scenes/keys';
 import { Preload } from './scenes/Preload';
 import { World } from './scenes/World';
 import { Hud } from './scenes/ui/Hud';
@@ -47,9 +48,24 @@ async function main(): Promise<void> {
     scene: [Boot, Preload, World, NamePicker, Hud],
   });
 
+  hideSplashWhenWorldIsUp(game);
+
   if (import.meta.env.DEV || import.meta.env.VITE_TEST_HOOKS === '1') {
     installTestHooks(game);
   }
+}
+
+/** Fades out the HTML splash (index.html) once the World scene has drawn its first frame. */
+function hideSplashWhenWorldIsUp(game: Phaser.Game): void {
+  const splash = document.getElementById('splash');
+  if (!splash) return;
+  const check = (): void => {
+    if (!game.scene.isActive(SceneKeys.World)) return;
+    game.events.off(Phaser.Core.Events.POST_RENDER, check);
+    splash.classList.add('gone');
+    window.setTimeout(() => splash.remove(), 600);
+  };
+  game.events.on(Phaser.Core.Events.POST_RENDER, check);
 }
 
 void main();
