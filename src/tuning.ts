@@ -120,3 +120,44 @@ export const BLINK_INTERVAL_MIN_MS = 2_500;
 export const BLINK_INTERVAL_MAX_MS = 5_500;
 export const EAR_FLICK_INTERVAL_MIN_MS = 3_000;
 export const EAR_FLICK_INTERVAL_MAX_MS = 7_000;
+
+// --- Playground (M5) --------------------------------------------------------
+// (HAT_TILT_CHANCE is in the Playground section above.)
+/** "bored" is met after this many finished plays (a slide trip, a trampoline go, a merry-go-round ride, a ball nudge)... */
+export const PLAY_RESOLVE_PLAYS = 1;
+/** ...or after this much swinging (ms on a moving swing). */
+export const PLAY_RESOLVE_MS = 6_000;
+/** Slide: a beat at the top, then the slide down, then the landing bounce. */
+export const SLIDE_START_DELAY_MS = 300;
+export const SLIDE_DOWN_MS = 900;
+export const SLIDE_LAND_MS = 420;
+/** Trampoline: bounces per go (tapping the giraffe adds more, up to the max). */
+export const TRAMPOLINE_BOUNCES = 4;
+export const TRAMPOLINE_MAX_BOUNCES = 8;
+/** One bounce (up and down), and how high (game px; the baby goes a little less high). */
+export const TRAMPOLINE_BOUNCE_MS = 620;
+export const TRAMPOLINE_BOUNCE_HEIGHT = 200;
+/** Merry-go-round: one ride, and how fast it turns (turns per second). */
+export const MERRY_RIDE_MS = 6_000;
+export const MERRY_TURNS_PER_SECOND = 0.35;
+/** Swings: one full swing (there and back), and how much a push or a pull-back can give. */
+export const SWING_PERIOD_MS = 2_400;
+/** Each tap adds this much swing (degrees of amplitude)... */
+export const SWING_PUSH_DEGREES = 9;
+/** ...up to this (also the most a pull-back drag can lift the seat). */
+export const SWING_MAX_DEGREES = 32;
+/** Swinging slowly dies down: amplitude kept per second. */
+export const SWING_DAMPING_PER_SECOND = 0.9;
+/** Below this amplitude the swing counts as still (no squeak, no play time). */
+export const SWING_MOVING_DEGREES = 3;
+/** Ball: a flick's roll distance per (px/s) of throw speed, capped. Taps give a small kick. */
+export const BALL_ROLL_PER_SPEED = 0.35;
+export const BALL_MAX_ROLL_PX = 700;
+/** Share of the leftover roll the ball keeps after bouncing off a playground end. */
+export const BALL_BOUNCE_KEEP = 0.5;
+export const BALL_TAP_SPEED = 900;
+/** Rolling speed of the ball (px/s) for the animation; and how long a giraffe waits before going to fetch it. */
+export const BALL_ROLL_SPEED = 650;
+export const BALL_FETCH_DELAY_MS = 350;
+/** The hat-tilt gag: the hat slides, stays crooked for a beat, then a head shake fixes it. */
+export const HAT_TILT_HOLD_MS = 700;

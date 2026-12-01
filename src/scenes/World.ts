@@ -12,6 +12,7 @@ import { isValidGiraffeSpot, nearestGroundSpot, walkDurationMs } from '../state/
 import { GAME_HEIGHT, WORLD_WIDTH } from '../tuning';
 import { Bath } from './activities/Bath';
 import { Feeding } from './activities/Feeding';
+import { Playground, stationOfZone } from './activities/Playground';
 import { CameraPan } from './CameraPan';
 import { SceneKeys } from './keys';
 import { drawWorld } from './worldArt';
@@ -27,6 +28,7 @@ export class World extends Phaser.Scene {
   cameraPan!: CameraPan;
   feeding!: Feeding;
   bath!: Bath;
+  playground!: Playground;
   private draggables: Draggable[] = [];
 
   constructor() {
@@ -64,6 +66,7 @@ export class World extends Phaser.Scene {
     this.feeding.setFoods(state.inventory.foods);
     this.bath = new Bath(this, this.giraffes);
     this.bath.setPiles(state);
+    this.playground = new Playground(this, this.giraffes);
 
     // Start looking at mommy and the cart (so its handle isn't at the screen edge).
     const lookX = (this.giraffes.mommy.x + this.cart.x) / 2;
@@ -115,6 +118,7 @@ export class World extends Phaser.Scene {
     const { store } = app();
     const giraffe = this.giraffes[id];
     if (this.cart.hasRider(giraffe)) this.cart.removeRider(giraffe);
+    this.playground.letGo(id);
     giraffe.stopWalking();
     store.dispatch({ type: 'giraffe/place', id, x, y });
     const p = store.getState().giraffes[id].position;
@@ -134,11 +138,18 @@ export class World extends Phaser.Scene {
       autoPan: true,
       onDragStart: () => {
         giraffe.stopWalking();
+        this.playground.letGo(giraffe.id);
         if (this.cart.hasRider(giraffe)) this.cart.removeRider(giraffe);
         giraffe.setHeld(true).setNameTagVisible(false);
         sfx.play('giraffe.pickup');
       },
       onDrop: (zone) => {
+        if (stationOfZone(zone.id)) {
+          // The playground (M5): onto a slide, swing, trampoline or merry-go-round.
+          if (!this.playground.dropGiraffe(giraffe.id, zone.id)) return false;
+          settle();
+          return true;
+        }
         if (zone.id !== 'cart') return false;
         settle();
         this.cart.addRider(giraffe);
@@ -158,6 +169,8 @@ export class World extends Phaser.Scene {
         }
         return true;
       },
+      // A tap pushes her swing or adds trampoline bounces (M5).
+      onTap: () => this.playground.tapGiraffe(giraffe.id),
     });
   }
 }

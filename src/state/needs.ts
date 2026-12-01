@@ -21,6 +21,7 @@ export const TICKABLE_NEED_KINDS: readonly NeedKind[] = ['hungry', 'dirty', 'sle
 export const ALLOWED_NEEDS: readonly NeedKind[] = [
   'hungry', // M2 feeding
   'dirty', // M3 bath
+  'bored', // M5 playground
 ];
 
 export type Activity = 'feed' | 'bath' | 'sleep' | 'play' | 'doctor';
