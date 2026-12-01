@@ -23,6 +23,7 @@
  */
 import Phaser from 'phaser';
 import { app } from '../../context';
+import { reducedMotion } from '../../motion';
 import type { Cart } from '../../entities/Cart';
 import { ensureClothesTextures, rackArtKey } from '../../entities/clothesArt';
 import { boxOrigin, BATH_TEXTURE, ensureBathTextures } from '../../entities/bathArt';
@@ -48,6 +49,7 @@ import {
   PRESENT_MOMMY_OFFSET_PX,
   PRESENT_THANKS_MS,
   PRESENT_WALK_MAX_MS,
+  REDUCED_MOTION_CONFETTI_PIECES,
 } from '../../tuning';
 import { placeAt, placeById } from '../../world/places';
 import { FOOD_TEXTURE } from './foodArt';
@@ -285,13 +287,15 @@ export class Rewards {
     // Lid pop.
     sfx.play('present.pop');
     this.scene.tweens.killTweensOf(lid);
+    // Reduce motion (M10): the lid lifts a little and fades instead of flying off spinning.
+    const calm = reducedMotion();
     this.scene.tweens.add({
       targets: lid,
-      x: lid.x + 140,
-      y: lid.y - 260,
-      angle: 200,
+      x: lid.x + (calm ? 0 : 140),
+      y: lid.y - (calm ? 40 : 260),
+      angle: calm ? 0 : 200,
       alpha: 0,
-      duration: 700,
+      duration: calm ? 600 : 700,
       ease: 'Quad.easeOut',
     });
     this.scene.tweens.add({ targets: body, scaleY: 0.85, duration: 90, yoyo: true, ease: 'Sine.easeOut' });
@@ -360,6 +364,10 @@ export class Rewards {
   }
 
   private confetti(at: Point, count: number): void {
+    if (reducedMotion()) {
+      this.calmConfetti(at, count > PRESENT_CONFETTI_PIECES ? REDUCED_MOTION_CONFETTI_PIECES * 2 : REDUCED_MOTION_CONFETTI_PIECES);
+      return;
+    }
     for (let k = 0; k < count; k++) {
       const piece = this.scene.add
         .image(at.x, at.y, REWARDS_TEXTURE.confetti)
@@ -382,6 +390,29 @@ export class Rewards {
             ease: 'Sine.easeIn',
           },
         ],
+        onComplete: () => piece.destroy(),
+      });
+    }
+  }
+
+  /** Reduce motion (M10): confetti that fades in and out around the box, without flying. */
+  private calmConfetti(at: Point, count: number): void {
+    for (let k = 0; k < count; k++) {
+      const a = -Math.PI / 2 + ((k + 0.5) / count - 0.5) * 2.4;
+      const r = Phaser.Math.Between(110, 220);
+      const piece = this.scene.add
+        .image(at.x + Math.cos(a) * r, at.y + Math.sin(a) * r * 0.8, REWARDS_TEXTURE.confetti)
+        .setDepth(FX_DEPTH - 1)
+        .setTint(CONFETTI_COLORS[k % CONFETTI_COLORS.length]!)
+        .setAngle(Phaser.Math.Between(0, 360))
+        .setAlpha(0);
+      this.scene.tweens.add({
+        targets: piece,
+        alpha: { from: 0, to: 1 },
+        duration: 360,
+        delay: k * 30,
+        hold: 700,
+        yoyo: true,
         onComplete: () => piece.destroy(),
       });
     }

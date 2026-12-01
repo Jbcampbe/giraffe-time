@@ -24,6 +24,7 @@
  *   `lean(angle)` (mommy's kiss).
  */
 import Phaser from 'phaser';
+import { motion, reducedMotion } from '../motion';
 import type { Mood, NeedKind } from '../state/needs';
 import type { GiraffeId } from '../state/schema';
 import {
@@ -439,7 +440,8 @@ export class Giraffe extends Phaser.GameObjects.Container {
     });
     this.scene.tweens.add({
       targets: this.rigRoot,
-      y: { from: 0, to: -24 },
+      // Reduce motion (M10): a smaller hop.
+      y: { from: 0, to: motion(-24, -8) },
       duration: 160,
       yoyo: true,
       repeat: 1,
@@ -559,7 +561,8 @@ export class Giraffe extends Phaser.GameObjects.Container {
       tweens: [-11, 11, -9, 9, -4, 0].map((angle) => ({ angle, duration: 85, ease: 'Sine.easeInOut' })),
       onComplete: () => {
         this.shaking = null;
-        this.headSway?.resume();
+        // With reduce motion on, the idle sway stays still (src/motion.ts paused it).
+        if (!reducedMotion()) this.headSway?.resume();
         onDone?.();
       },
     });

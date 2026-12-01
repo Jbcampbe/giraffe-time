@@ -230,3 +230,21 @@ export const PRESENT_BOX_PX = 170;
 export const PRESENT_FLY_MS = 1_100;
 /** Confetti pieces per opened present (an all-earned confetti present gets twice as many). */
 export const PRESENT_CONFETTI_PIECES = 36;
+
+// --- Grown-up corner (M10) ------------------------------------------------------
+/** The grown-up corner opens after the corner button is held this long (a toddler tap does nothing). */
+export const GROWNUPS_HOLD_MS = 2_000;
+/** With reduce motion on, big one-off moves (trampoline bounces, the happy hop) are this much smaller. */
+export const REDUCED_MOTION_SCALE = 0.35;
+/** With reduce motion on, a present's confetti is this many pieces that fade in place (no flying). */
+export const REDUCED_MOTION_CONFETTI_PIECES = 10;
+/** "Reset everything" and "Bring back the set-aside save" need a second hold this long. */
+export const GROWNUPS_CONFIRM_HOLD_MS = 1_500;
+/** "Needs come: slower": each wait for a new need is this many times longer. */
+export const NEED_SLOWER_SCALE = 2;
+/** "Presents: more often": presents can start after this many met needs... */
+export const PRESENT_MORE_MIN_MET_NEEDS = 2;
+/** ...with this chance on each later met need... */
+export const PRESENT_MORE_CHANCE = 0.5;
+/** ...and one is guaranteed by this met need. */
+export const PRESENT_MORE_GUARANTEED_BY = 5;

@@ -6,7 +6,10 @@ import { NamePicker } from './scenes/NamePicker';
 import { SceneKeys } from './scenes/keys';
 import { Preload } from './scenes/Preload';
 import { World } from './scenes/World';
+import { GrownUps } from './scenes/ui/GrownUps';
 import { Hud } from './scenes/ui/Hud';
+import { installReducedMotion, prefersReducedMotion } from './motion';
+import { saveEnvFrom, systemClock, type SaveEnv } from './state/clock';
 import { installTestHooks } from './testHooks';
 import { createDefaultBackend, disabledAutosave, loadSave, startAutosave } from './state/persistence';
 import { createStore } from './state/store';
@@ -16,7 +19,9 @@ async function main(): Promise<void> {
   const store = createStore();
   // One backend for load and save: if reading IndexedDB failed, it keeps writes off it.
   const backend = createDefaultBackend();
-  const loaded = await loadSave(backend);
+  // A fresh save (or one from before the setting existed) starts reduce motion from the device.
+  const saveEnv = (): SaveEnv => ({ ...saveEnvFrom(systemClock), prefersReducedMotion: prefersReducedMotion() });
+  const loaded = await loadSave(backend, saveEnv());
   store.dispatch({ type: 'state/loaded', state: loaded.state });
   if (loaded.problem) console.warn('[giraffe-time] save not loaded:', loaded.problem);
 
@@ -29,7 +34,7 @@ async function main(): Promise<void> {
   });
   window.addEventListener('pagehide', flush);
 
-  setAppContext({ store, sfx: createSfx(store), autosave });
+  setAppContext({ store, sfx: createSfx(store), autosave, backend, saveEnv });
 
   const game = new Phaser.Game({
     type: Phaser.AUTO,
@@ -44,9 +49,11 @@ async function main(): Promise<void> {
     input: { activePointers: 3 },
     // DOM elements (the name picker's typing field) sit over the canvas and scale with it.
     dom: { createContainer: true },
-    // Order is draw order: the name picker covers the world; the HUD stays on top of both.
-    scene: [Boot, Preload, World, NamePicker, Hud],
+    // Order is draw order: the name picker covers the world; the HUD stays on top of both; the
+    // grown-up corner (M10) covers everything while it is open.
+    scene: [Boot, Preload, World, NamePicker, Hud, GrownUps],
   });
+  installReducedMotion(game);
 
   hideSplashWhenWorldIsUp(game);
 

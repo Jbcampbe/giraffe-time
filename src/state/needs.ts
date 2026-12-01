@@ -133,8 +133,11 @@ function isNeedKind(v: unknown): v is NeedKind {
   return typeof v === 'string' && (NEED_KINDS as readonly string[]).includes(v);
 }
 
-/** Validates an untrusted value (from a save) into a valid NeedsState. Never throws. */
-export function normalizeNeedsState(raw: unknown, now: number, rng: Rng): NeedsState {
+/**
+ * Validates an untrusted value (from a save) into a valid NeedsState. Never throws.
+ * `maxWaitMs` is the longest a saved timer may be ahead of `now` (longer with slower needs, M10).
+ */
+export function normalizeNeedsState(raw: unknown, now: number, rng: Rng, maxWaitMs: number = NEED_INTERVAL_MAX_MS): NeedsState {
   const r: Record<string, unknown> =
     typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const fresh = createNeedsState(now, rng);
@@ -145,7 +148,7 @@ export function normalizeNeedsState(raw: unknown, now: number, rng: Rng): NeedsS
   const next = r.nextNeedAt;
   let nextNeedAt = typeof next === 'number' && Number.isFinite(next) ? next : fresh.nextNeedAt;
   // Guard against a clock that went backwards: never wait longer than one max interval.
-  nextNeedAt = Math.min(nextNeedAt, now + NEED_INTERVAL_MAX_MS);
+  nextNeedAt = Math.min(nextNeedAt, now + maxWaitMs);
   return {
     active,
     activeSince,

@@ -4,6 +4,7 @@ export const SceneKeys = {
   World: 'World',
   NamePicker: 'NamePicker',
   Hud: 'Hud',
+  GrownUps: 'GrownUps',
 } as const;
 
 export type SceneKey = (typeof SceneKeys)[keyof typeof SceneKeys];

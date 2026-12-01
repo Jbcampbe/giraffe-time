@@ -19,13 +19,14 @@
  * Saved: `state.rewards = { metNeeds, pending }` (SAVE_VERSION 7). A present earned but not opened
  * survives a reload and is delivered again.
  */
-import { PRESENT_CHANCE, PRESENT_GUARANTEED_BY, PRESENT_MIN_MET_NEEDS } from '../tuning';
+import { PRESENT_GUARANTEED_BY } from '../tuning';
 import { isAtBath } from './bath';
 import { CLOTHES_UNLOCK_ORDER, normalizeClothes, type ItemId } from './clothes';
 import { isAtDoctor } from './doctor';
 import { normalizeFoods, type FoodId } from './foods';
 import type { Rng } from './needs';
 import type { GameState, GiraffeId, Inventory } from './schema';
+import { presentRule, type PresentPace } from './settings';
 
 /** What a present holds: a new food, a mommy + baby clothes pair, or (all earned) confetti. */
 export type Reward =
@@ -104,28 +105,36 @@ export function presentContents(state: Pick<GameState, 'rewards' | 'inventory'>)
 /**
  * Chance that the `n`-th met need since the last present gives a present:
  * 0 up to PRESENT_MIN_MET_NEEDS, then PRESENT_CHANCE, and 1 from PRESENT_GUARANTEED_BY on.
+ * `pace` 'more' (the grown-up corner, M10) uses PRESENT_MORE_* instead (settings.ts).
  */
-export function presentChance(n: number): number {
-  if (n >= PRESENT_GUARANTEED_BY) return 1;
-  if (n <= PRESENT_MIN_MET_NEEDS) return 0;
-  return PRESENT_CHANCE;
+export function presentChance(n: number, pace: PresentPace = 'normal'): number {
+  const rule = presentRule(pace);
+  if (n >= rule.guaranteedBy) return 1;
+  if (n <= rule.minMetNeeds) return 0;
+  return rule.chance;
 }
 
 /** Met needs still to go until a present is certain (the guarantee), counting from `metNeeds`. */
-export function metNeedsUntilGuaranteed(metNeeds: number): number {
-  return Math.max(1, PRESENT_GUARANTEED_BY - metNeeds);
+export function metNeedsUntilGuaranteed(metNeeds: number, pace: PresentPace = 'normal'): number {
+  return Math.max(1, presentRule(pace).guaranteedBy - metNeeds);
 }
 
 /**
  * `count` needs were just met: counts them and rolls for a present on each (one rng draw per met
  * need). Stops counting once a present is pending. Same object when nothing changes.
  */
-export function recordMetNeeds<S extends Pick<GameState, 'rewards'>>(state: S, count: number, now: number, rng: Rng): S {
+export function recordMetNeeds<S extends Pick<GameState, 'rewards'>>(
+  state: S,
+  count: number,
+  now: number,
+  rng: Rng,
+  pace: PresentPace = 'normal',
+): S {
   if (count <= 0 || state.rewards.pending) return state;
   let metNeeds = state.rewards.metNeeds;
   for (let i = 0; i < count; i++) {
     metNeeds += 1;
-    if (rng() < presentChance(metNeeds)) {
+    if (rng() < presentChance(metNeeds, pace)) {
       return { ...state, rewards: { metNeeds: 0, pending: { earnedAt: now } } };
     }
   }

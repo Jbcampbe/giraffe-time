@@ -1,7 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+
 export default defineConfig({
+  // The version shown in the grown-up corner (M10).
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(pkg.version) },
   // Relative base so the build works from any static host path (e.g. GitHub Pages).
   base: './',
   build: {

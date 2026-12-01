@@ -19,6 +19,7 @@
  */
 import Phaser from 'phaser';
 import { app } from '../../context';
+import { motion } from '../../motion';
 import { boxOrigin } from '../../entities/bathArt';
 import { Draggable, registerDropZone } from '../../entities/Draggable';
 import type { Giraffe } from '../../entities/Giraffe';
@@ -79,6 +80,7 @@ import {
   SLIDE_LAND_MS,
   SLIDE_START_DELAY_MS,
   TRAMPOLINE_BOUNCE_HEIGHT,
+  REDUCED_MOTION_SCALE,
   TRAMPOLINE_BOUNCE_MS,
   TRAMPOLINE_BOUNCES,
   TRAMPOLINE_MAX_BOUNCES,
@@ -466,7 +468,8 @@ export class Playground {
     session.bouncesLeft -= 1;
     app().sfx.play('trampoline.boing');
     this.scene.tweens.add({ targets: this.mat, scaleY: 0.4, scaleX: 1.04, duration: 90, yoyo: true, ease: 'Sine.easeOut' });
-    const height = TRAMPOLINE_BOUNCE_HEIGHT * (id === 'baby' ? 0.8 : 1);
+    // Reduce motion (M10): smaller hops, same rhythm.
+    const height = TRAMPOLINE_BOUNCE_HEIGHT * (id === 'baby' ? 0.8 : 1) * motion(1, REDUCED_MOTION_SCALE);
     this.scene.tweens.chain({
       targets: giraffe,
       tweens: [

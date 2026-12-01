@@ -322,7 +322,7 @@ describe('saving (v6 → v7)', () => {
   };
 
   it('upgrades a v6 save: count 0, no present waiting, progress read from the inventory', () => {
-    expect(SAVE_VERSION).toBe(7);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(7);
     const raw = MIGRATIONS[6]!(structuredClone(v6), env);
     expect(raw.rewards).toEqual({ metNeeds: 0, pending: null });
     const s = migrate(structuredClone(v6), MIGRATIONS, env);

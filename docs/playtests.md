@@ -187,3 +187,43 @@ one the real way. A present that hasn't been opened yet comes again after a relo
 - The giraffes hop out of the cart to bring the present, and stay where they stopped. OK?
 - The present box stays where it was set down: if you scroll away, it waits there. Should it follow
   the screen?
+
+## M10: Grown-up corner & reduce motion
+
+_To be filled by the designer._
+
+Try: the small grey gear under the sound button (top right) is the grown-up corner. A tap does
+nothing. Press and hold it: a green ring fills around it, and after 2 seconds the corner opens. The
+game pauses and dims behind it. This is the only screen with words:
+
+- Music volume and sound effects volume (drag or tap the slider; the sound-effects slider plays a
+  tap sound when you let go).
+- Reduce motion (on a new save it starts from the tablet's "reduce motion" accessibility setting).
+  When on: nothing wobbles, bobs or bounces on a loop (breathing, head sway, waddle, glowing drop
+  targets keep only their glow, the present box sits still), trampoline hops and the happy hop are
+  smaller, and present confetti fades in around the box instead of flying. Eyes still close at night,
+  bubbles still pop in, everything still works.
+- Needs come: normal / slower (slower waits twice as long between needs).
+- Boo-boos: on / off (off: the slide and tree-bark meals never hurt).
+- Surprise presents: normal / more often (more often: a chance from the 3rd met need, 50% each, always
+  by the 5th).
+- Saved game: if the game ever set aside a save it couldn't read (a damaged one, or one from a newer
+  version of the app), it says so here. If this version can open it, "Bring back the save" swaps it
+  in (the current game is set aside in its place, so it can be swapped back). A newer version's save
+  is shown as kept safe until the app updates.
+- Reset everything: a "Start over?" check, then hold the red button for a moment. The game reloads
+  with the name picker, nothing earned, and settings back to the start.
+- The version number is at the bottom. The big X closes the corner.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- Is a 2-second hold on a small corner gear right? (Long enough that a toddler won't open it, short
+  enough that a grown-up doesn't give up.) Should it sit somewhere else?
+- Reset also resets the grown-up settings (volumes, reduce motion, toggles). Keep them instead?
+- "Slower" needs = twice as long; "More often" presents = from the 3rd met need, 50%, always by the
+  5th. Right amounts? Would a "faster" needs option help short play sessions?
+- With reduce motion on, is anything still too busy (the slide, swings and merry-go-round move as
+  before, since that movement is the play itself)?
+- The version shows as "v0.0.0" until we pick a release number (package.json).

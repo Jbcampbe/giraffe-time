@@ -7,7 +7,6 @@
  *  3. update createDefaultState() and normalize() for the new fields,
  *  4. add a test in tests/unit/schema.test.ts.
  */
-import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from '../tuning';
 import { START } from '../world/places';
 import { createBathState, normalizeBathState, type BathState } from './bath';
 import { normalizeNightState, type NightState } from './bedtime';
@@ -17,20 +16,16 @@ import { createDoctorState, normalizeDoctorState, normalizeLastBooBooAt, reconci
 import { normalizeFoods, STARTING_FOODS, type FoodId } from './foods';
 import { createNeedsState, normalizeNeedsState, type NeedsState } from './needs';
 import { createRewardsState, normalizeRewardsState, type RewardsState } from './rewards';
+import { createDefaultSettings, maxNeedWaitMs, normalizeSettings, type Settings } from './settings';
 import { clampCartX, nearestGroundSpot } from './world';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export type GiraffeId = 'mommy' | 'baby';
 export const GIRAFFE_IDS: readonly GiraffeId[] = ['mommy', 'baby'];
 
-export interface Settings {
-  muted: boolean;
-  /** 0..1 */
-  musicVolume: number;
-  /** 0..1 */
-  sfxVolume: number;
-}
+/** Sound, motion and the grown-up corner's tuning toggles (see settings.ts). */
+export type { Settings } from './settings';
 
 /**
  * Per-giraffe state. Later milestones add fields here.
@@ -93,11 +88,7 @@ export interface GameState {
 export function createDefaultState(env: SaveEnv = EPOCH_ENV): GameState {
   return {
     version: SAVE_VERSION,
-    settings: {
-      muted: false,
-      musicVolume: DEFAULT_MUSIC_VOLUME,
-      sfxVolume: DEFAULT_SFX_VOLUME,
-    },
+    settings: createDefaultSettings(env.prefersReducedMotion === true),
     giraffes: {
       mommy: defaultGiraffe('mommy', env),
       baby: defaultGiraffe('baby', env),
@@ -194,6 +185,25 @@ export const MIGRATIONS: MigrationChain = {
    * as earned, so the next present brings the first item still missing).
    */
   6: (raw) => ({ ...raw, rewards: createRewardsState() }),
+  /**
+   * v7 → v8 (M10): the grown-up corner's settings. Sound settings are kept; the tuning toggles start
+   * at the normal game; reduce motion starts from the device's preference (`env.prefersReducedMotion`),
+   * as for a fresh save, since this save never had the setting.
+   */
+  7: (raw, env) => {
+    const settings = isRecord(raw.settings) ? raw.settings : {};
+    const defaults = createDefaultSettings(env.prefersReducedMotion === true);
+    return {
+      ...raw,
+      settings: {
+        ...settings,
+        reduceMotion: defaults.reduceMotion,
+        needPace: defaults.needPace,
+        booBoos: defaults.booBoos,
+        presents: defaults.presents,
+      },
+    };
+  },
 };
 
 function isRecord(value: unknown): value is RawSave {
@@ -227,11 +237,6 @@ export function runMigrations(
   return current;
 }
 
-function clamp01(value: unknown, fallback: number): number {
-  if (typeof value !== 'number' || Number.isNaN(value)) return fallback;
-  return Math.min(1, Math.max(0, value));
-}
-
 function normalizeName(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
@@ -241,7 +246,8 @@ function normalizeName(value: unknown): string | null {
 /** Fills in defaults and drops anything malformed from a current-version raw save. */
 function normalize(raw: RawSave, env: SaveEnv): GameState {
   const defaults = createDefaultState(env);
-  const settings = isRecord(raw.settings) ? raw.settings : {};
+  const settings = normalizeSettings(raw.settings, defaults.settings);
+  const maxNeedWait = maxNeedWaitMs(settings);
   const giraffes = isRecord(raw.giraffes) ? raw.giraffes : {};
   const inventory = isRecord(raw.inventory) ? raw.inventory : {};
   const clothes = normalizeClothes(inventory.clothes);
@@ -263,7 +269,7 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
         : { ...defaults.giraffes[id].position };
     // The mark and the 'hurt' bubble always come together (M6).
     const { needs, doctor } = reconcileHurt(
-      normalizeNeedsState(g.needs, env.now, env.rng),
+      normalizeNeedsState(g.needs, env.now, env.rng, maxNeedWait),
       normalizeDoctorState(g.doctor, env.now),
       env.now,
     );
@@ -281,11 +287,7 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
 
   return {
     version: SAVE_VERSION,
-    settings: {
-      muted: typeof settings.muted === 'boolean' ? settings.muted : defaults.settings.muted,
-      musicVolume: clamp01(settings.musicVolume, defaults.settings.musicVolume),
-      sfxVolume: clamp01(settings.sfxVolume, defaults.settings.sfxVolume),
-    },
+    settings,
     giraffes: {
       mommy: giraffeState('mommy'),
       baby: giraffeState('baby'),
