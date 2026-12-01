@@ -13,6 +13,7 @@
  * the build otherwise), and unit-test it in tests/unit/store.test.ts.
  */
 import { markRinsed, redressFromPile, undressToPile } from './bath';
+import { startNight, switchLightsOn, tickNight } from './bedtime';
 import type { ClothingSlot, ItemId } from './clothes';
 import {
   ACTIVITY_RESOLVES,
@@ -42,7 +43,10 @@ export type Action =
   | { type: 'giraffe/enterCart'; id: GiraffeId }
   /** The cart was pulled to x (clamped to the world); riders come along. */
   | { type: 'cart/move'; x: number }
-  /** Advance every giraffe's needs to `now`; only ALLOWED_NEEDS can appear. Dispatched ~1/s. */
+  /**
+   * Advance every giraffe's needs to `now`; only ALLOWED_NEEDS can appear. Dispatched ~1/s.
+   * At night (M4) it brings dawn once the night is over, and no new needs appear while it is dark.
+   */
   | { type: 'needs/tick'; now: number; seed: number }
   /**
    * The giraffe did an activity (ate, bathed, ...). Clears its need if the activity resolves it;
@@ -56,7 +60,11 @@ export type Action =
   /** Bath step 3 done: the giraffe is rinsed, so its pile may go back on (only at the pond). */
   | { type: 'bath/rinsed'; id: GiraffeId }
   /** Bath step 4: put `item` from the giraffe's pile back on (after rinsing, right size only). */
-  | { type: 'bath/redress'; id: GiraffeId; item: ItemId };
+  | { type: 'bath/redress'; id: GiraffeId; item: ItemId }
+  /** Bedtime: the barn switch turns the lights off; whoever is in the barn sleeps (see bedtime.ts). */
+  | { type: 'bedtime/lightsOff'; now: number }
+  /** Bedtime: the switch turns the lights back on early (dawn: sleepers' 'sleepy' is met). */
+  | { type: 'bedtime/lightsOn'; now: number; seed: number };
 
 export type Listener = (state: GameState, prev: GameState, action: Action) => void;
 
@@ -124,7 +132,8 @@ export function reduce(state: GameState, action: Action): GameState {
     }
     case 'needs/tick': {
       const rng = rngFromSeed(action.seed);
-      let next = state;
+      let next = tickNight(state, action.now, rng);
+      if (next.night) return next; // needs wait until morning
       for (const id of GIRAFFE_IDS) {
         next = withNeeds(next, id, tickNeeds(next.giraffes[id].needs, action.now, rng, { allowed: ALLOWED_NEEDS }));
       }
@@ -147,6 +156,10 @@ export function reduce(state: GameState, action: Action): GameState {
       return withGiraffe(state, action.id, markRinsed(state.giraffes[action.id]));
     case 'bath/redress':
       return withGiraffe(state, action.id, redressFromPile(state.giraffes[action.id], action.id, action.item));
+    case 'bedtime/lightsOff':
+      return startNight(state, action.now);
+    case 'bedtime/lightsOn':
+      return switchLightsOn(state, action.now, rngFromSeed(action.seed));
     default: {
       // Exhaustiveness check: a new Action without a case is a type error here.
       const exhaustive: never = action;

@@ -60,6 +60,16 @@ Change requests from the designer go into the design doc first, then into code.
 - `src/testHooks.ts`: `window.__giraffe` (dev and e2e builds only) for Playwright. Includes
   `forceNeed(id, kind)` and `tickNeeds()` to drive needs from the console or a test, and (M3)
   `placeGiraffe`, `centerCameraOn`, `bathStatus`, `bathStrokePath`, pile/tool/worn-item points.
+- `src/state/bedtime.ts` (M4): pure bedtime rules: `isInBarn` (standing in the barn, or riding in the
+  cart parked there), `startNight`/`endNight`/`tickNight`/`switchLightsOn`, `isViewAtBarn` (switch
+  visibility). Saved as `state.night = { startedAt, sleepers } | null` (SAVE_VERSION 5). Actions
+  `bedtime/lightsOff` / `bedtime/lightsOn` (creators in `bedtimeActions.ts`); dawn comes from
+  `needs/tick` after `NIGHT_LENGTH_MS` (also for a night that ended while the app was closed), and no
+  needs appear while it is dark. Only sleepers (in the barn when the lights went off) get 'sleepy' met.
+- `src/scenes/activities/Bedtime.ts` (M4): the barn's light switch (bottom-left, only at the barn),
+  the night overlay (camera space, swallows taps; HUD stays usable), stars + moon, eyes, lullaby
+  (`music.night`). Art in `src/entities/bedtimeArt.ts`. Test hooks: `bedtimeStatus`,
+  `bedtimeSwitchPoint`, `fastForwardNight`.
 
 ## Time and randomness (game state)
 

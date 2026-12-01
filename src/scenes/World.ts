@@ -11,6 +11,7 @@ import { startNeedsDriver } from '../systems/NeedsDriver';
 import { isValidGiraffeSpot, nearestGroundSpot, walkDurationMs } from '../state/world';
 import { GAME_HEIGHT, WORLD_WIDTH } from '../tuning';
 import { Bath } from './activities/Bath';
+import { Bedtime } from './activities/Bedtime';
 import { Feeding } from './activities/Feeding';
 import { CameraPan } from './CameraPan';
 import { SceneKeys } from './keys';
@@ -27,6 +28,7 @@ export class World extends Phaser.Scene {
   cameraPan!: CameraPan;
   feeding!: Feeding;
   bath!: Bath;
+  bedtime!: Bedtime;
   private draggables: Draggable[] = [];
 
   constructor() {
@@ -85,6 +87,9 @@ export class World extends Phaser.Scene {
     this.scene.launch(SceneKeys.Hud);
     if (GIRAFFE_IDS.some((id) => state.giraffes[id].name === null)) this.scene.launch(SceneKeys.NamePicker);
     sfx.playMusic('music.day');
+    // Last, so a night saved mid-way takes over the music and the camera (a night that ended while
+    // the app was closed was already ended by the needs driver's first tick).
+    this.bedtime = new Bedtime(this, this.giraffes, this.cameraPan);
   }
 
   private applyName(giraffe: Giraffe, state: GameState): void {

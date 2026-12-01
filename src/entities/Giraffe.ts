@@ -16,6 +16,7 @@
  * - Moments: `eat(onDone)` (chewing), `celebrate()` (a heart pops up), `walkTo`, `setHeld`, `setRiding`.
  * - Geometry (world coords): `getMouthWorldPoint`, `getHeadWorldPoint`, `getBodyBounds`, `getLocalHitArea`.
  * - Added in M3: `setMuddy` (mud spots while dirty), `getOutfitWorldPoint(slot)`.
+ * - Added in M4: optional `durationMs` on `setEyesClosed` (bedtime's slow eye-close).
  */
 import Phaser from 'phaser';
 import type { Mood, NeedKind } from '../state/needs';
@@ -178,9 +179,9 @@ export class Giraffe extends Phaser.GameObjects.Container {
 
   /**
    * Closes or opens the eyes. Animated: the lids lower/raise slowly (bedtime);
-   * `onComplete` runs when done.
+   * `onComplete` runs when done. `durationMs` (M4) overrides the animation's length.
    */
-  setEyesClosed(closed: boolean, animated = false, onComplete?: () => void): this {
+  setEyesClosed(closed: boolean, animated = false, onComplete?: () => void, durationMs?: number): this {
     this.eyesAreClosed = closed;
     this.eyeTween?.stop();
     this.eyeTween = null;
@@ -195,7 +196,7 @@ export class Giraffe extends Phaser.GameObjects.Container {
       this.eyeTween = this.scene.tweens.add({
         targets: this.eyes,
         scaleY: 0.12,
-        duration: 1400,
+        duration: durationMs ?? 1400,
         ease: 'Sine.easeInOut',
         onComplete: () => {
           this.eyes.setTexture(eyesClosed.key).setScale(1);
@@ -207,7 +208,7 @@ export class Giraffe extends Phaser.GameObjects.Container {
       this.eyeTween = this.scene.tweens.add({
         targets: this.eyes,
         scaleY: 1,
-        duration: 700,
+        duration: durationMs ?? 700,
         ease: 'Back.easeOut',
         onComplete: () => onComplete?.(),
       });

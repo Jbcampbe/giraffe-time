@@ -10,6 +10,9 @@ import type { NamePicker } from './scenes/NamePicker';
 import type { Hud } from './scenes/ui/Hud';
 import type { World } from './scenes/World';
 import type { BathTool } from './scenes/activities/Bath';
+import type { BedtimeViewStatus } from './scenes/activities/Bedtime';
+import { nightEndsAt } from './state/bedtime';
+import { systemClock } from './state/clock';
 import type { BathStep } from './state/bath';
 import { CLOTHING_SLOTS, type ClothingSlot, type ItemId } from './state/clothes';
 import type { FoodId } from './state/foods';
@@ -99,6 +102,14 @@ export interface GiraffeTestHooks {
   wornItemPoint(id: GiraffeId, slot: ClothingSlot): Point | null;
   /** What the giraffe shows: item texture per outfit slot, and mud spots. */
   giraffeOutfit(id: GiraffeId): { slots: Partial<Record<ClothingSlot, string>>; muddy: boolean } | null;
+
+  // --- M4: bedtime -----------------------------------------------------------------
+  /** The night in state (null by day) plus what the scene shows (darkness, sky, switch, eyes). */
+  bedtimeStatus(): { state: { startedAt: number; endsAt: number; sleepers: GiraffeId[] } | null; view: BedtimeViewStatus | null };
+  /** Page coordinates of the barn's light switch, or null while it is hidden. */
+  bedtimeSwitchPoint(): Point | null;
+  /** Runs a needs tick at the moment the night ends (dawn), so tests don't wait NIGHT_LENGTH_MS. */
+  fastForwardNight(): void;
 }
 
 declare global {
@@ -228,6 +239,24 @@ export function installTestHooks(game: Phaser.Game): void {
         if (item) slots[slot] = item;
       }
       return { slots, muddy: g.isMuddy };
+    },
+
+    bedtimeStatus() {
+      const night = store.getState().night;
+      return {
+        state: night ? { startedAt: night.startedAt, endsAt: nightEndsAt(night), sleepers: [...night.sleepers] } : null,
+        view: world()?.bedtime?.status() ?? null,
+      };
+    },
+    bedtimeSwitchPoint() {
+      // The switch lives in camera space (it doesn't scroll with the world).
+      const p = world()?.bedtime?.switchPoint();
+      return p ? toPage(p) : null;
+    },
+    fastForwardNight() {
+      const night = store.getState().night;
+      if (!night) return;
+      store.dispatch(needsTick({ now: () => nightEndsAt(night), seed: systemClock.seed }));
     },
   };
 }

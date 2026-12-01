@@ -120,3 +120,20 @@ export const BLINK_INTERVAL_MIN_MS = 2_500;
 export const BLINK_INTERVAL_MAX_MS = 5_500;
 export const EAR_FLICK_INTERVAL_MIN_MS = 3_000;
 export const EAR_FLICK_INTERVAL_MAX_MS = 7_000;
+
+// --- Bedtime (barn, M4) -------------------------------------------------------
+// (NIGHT_LENGTH_MS, the night length itself, is in the Bedtime section above.)
+/** The switch can't end the night until it has lasted this long (no instant off-on double taps). */
+export const NIGHT_MIN_MS = 1_500;
+/** How dark the world gets at night (alpha of the dark-blue overlay). */
+export const NIGHT_DIM_ALPHA = 0.62;
+/** Lights dim (and stars + moon fade in) over this long after the switch is flipped. */
+export const NIGHT_FADE_MS = 2_500;
+/** At dawn the lights come back (and the sky turns day) over this long. */
+export const DAWN_FADE_MS = 2_200;
+/** Sleeping giraffes close their eyes this slowly... */
+export const NIGHT_EYE_CLOSE_MS = 2_600;
+/** ...and open them this fast at dawn. */
+export const DAWN_EYE_OPEN_MS = 900;
+/** The switch shows while the camera's center is within the barn's footprint plus this margin (px). */
+export const BEDTIME_SWITCH_VIEW_MARGIN = 220;

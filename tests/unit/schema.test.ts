@@ -235,7 +235,7 @@ describe('v3 → v4 migration (clothes + bath pile)', () => {
 
   it('keeps everything from v3, adds the starting clothes, and dresses both giraffes', () => {
     const result = migrate(structuredClone(v3), MIGRATIONS, env);
-    expect(result.version).toBe(4);
+    expect(result.version).toBe(SAVE_VERSION);
     expect(result.giraffes.mommy).toMatchObject({ name: 'Rosie', position: v3.giraffes.mommy.position });
     expect(result.giraffes.mommy.needs.active).toBe('hungry');
     expect(result.giraffes.baby).toMatchObject({ name: 'Dot', inCart: true });
@@ -307,5 +307,52 @@ describe('v4 clothes + bath normalization', () => {
     });
     expect(result.giraffes.mommy.outfit).toEqual({ hat: 'hat.sun.mommy' });
     expect(result.giraffes.mommy.bath.pile).toEqual([]);
+  });
+});
+
+describe('v4 → v5 migration (bedtime)', () => {
+  const v4 = {
+    version: 4,
+    settings: { muted: true, musicVolume: 0.3, sfxVolume: 0.4 },
+    giraffes: {
+      mommy: { name: 'Rosie', position: { x: 800, y: 900 }, inCart: false, outfit: { hat: 'hat.sun.mommy' } },
+      baby: { name: 'Dot', position: { x: 900, y: 950 }, inCart: false },
+    },
+    cart: { x: 1200 },
+    inventory: { foods: ['leaves', 'apple', 'carrot'], clothes: [...STARTING_CLOTHES] },
+  };
+  const env = { now: 5_000, rng: () => 0.5 };
+
+  it('keeps everything from v4 and starts in daytime', () => {
+    const result = migrate(structuredClone(v4), MIGRATIONS, env);
+    expect(result.version).toBe(5);
+    expect(result.night).toBeNull();
+    expect(result.settings.muted).toBe(true);
+    expect(result.giraffes.mommy).toMatchObject({ name: 'Rosie', outfit: { hat: 'hat.sun.mommy' } });
+  });
+
+  it('the step itself adds night: null', () => {
+    expect(MIGRATIONS[4]!(structuredClone(v4), env)).toMatchObject({ night: null, cart: { x: 1200 } });
+  });
+
+  it('a fresh save is daytime', () => {
+    expect(createDefaultState().night).toBeNull();
+  });
+
+  it('round-trips a night in progress', () => {
+    const state = createDefaultState();
+    state.night = { startedAt: -2_000, sleepers: ['baby'] };
+    expect(migrate(JSON.parse(JSON.stringify(state))).night).toEqual({ startedAt: -2_000, sleepers: ['baby'] });
+  });
+
+  it('repairs a malformed night', () => {
+    const at = (night: unknown) => migrate({ ...createDefaultState(env), night }, MIGRATIONS, env).night;
+    expect(at('dark')).toBeNull();
+    expect(at({ sleepers: ['mommy'] })).toBeNull();
+    expect(at({ startedAt: Number.NaN })).toBeNull();
+    expect(at({ startedAt: 10, sleepers: ['baby', 'cat', 'mommy', 'baby'] })).toEqual({ startedAt: 10, sleepers: ['mommy', 'baby'] });
+    expect(at({ startedAt: 10 })).toEqual({ startedAt: 10, sleepers: [] });
+    // A start in the future (the clock went backwards) is moved to the load time.
+    expect(at({ startedAt: 99_999, sleepers: [] })).toEqual({ startedAt: env.now, sleepers: [] });
   });
 });

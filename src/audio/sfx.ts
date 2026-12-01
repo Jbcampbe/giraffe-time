@@ -18,6 +18,7 @@ export interface SoundDef {
 
 export const SOUNDS = {
   'music.day': { bus: 'music', files: [], loop: true },
+  /** The lullaby loop (bedtime, M4). */
   'music.night': { bus: 'music', files: [], loop: true },
   'giraffe.pickup': { bus: 'sfx', files: [] },
   'giraffe.drop': { bus: 'sfx', files: [] },

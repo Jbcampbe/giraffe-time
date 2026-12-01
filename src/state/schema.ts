@@ -10,13 +10,14 @@
 import { DEFAULT_MUSIC_VOLUME, DEFAULT_SFX_VOLUME } from '../tuning';
 import { START } from '../world/places';
 import { createBathState, normalizeBathState, type BathState } from './bath';
+import { normalizeNightState, type NightState } from './bedtime';
 import { normalizeClothes, normalizeOutfit, STARTING_CLOTHES, STARTING_OUTFITS, type ItemId, type Outfit } from './clothes';
 import { EPOCH_ENV, type SaveEnv } from './clock';
 import { normalizeFoods, STARTING_FOODS, type FoodId } from './foods';
 import { createNeedsState, normalizeNeedsState, type NeedsState } from './needs';
 import { clampCartX, nearestGroundSpot } from './world';
 
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type GiraffeId = 'mommy' | 'baby';
 export const GIRAFFE_IDS: readonly GiraffeId[] = ['mommy', 'baby'];
@@ -70,6 +71,8 @@ export interface GameState {
   giraffes: Record<GiraffeId, GiraffeState>;
   cart: CartState;
   inventory: Inventory;
+  /** The night (M4, see bedtime.ts): when the lights went off and who sleeps; null by day. */
+  night: NightState | null;
   // Later: unlock progress and met-need counter (M8).
 }
 
@@ -91,6 +94,7 @@ export function createDefaultState(env: SaveEnv = EPOCH_ENV): GameState {
     },
     cart: { x: START.cartX },
     inventory: { foods: [...STARTING_FOODS], clothes: [...STARTING_CLOTHES] },
+    night: null,
   };
 }
 
@@ -160,6 +164,8 @@ export const MIGRATIONS: MigrationChain = {
       inventory: { ...inventory, clothes: [...STARTING_CLOTHES] },
     };
   },
+  /** v4 → v5 (M4): bedtime. Saves from before the barn had a light switch load in daytime. */
+  4: (raw) => ({ ...raw, night: null }),
 };
 
 function isRecord(value: unknown): value is RawSave {
@@ -251,6 +257,7 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
     },
     cart: { x: typeof cart.x === 'number' ? clampCartX(cart.x) : defaults.cart.x },
     inventory: { foods: normalizeFoods(inventory.foods), clothes },
+    night: normalizeNightState(raw.night, env.now),
   };
 }
 

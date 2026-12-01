@@ -62,3 +62,22 @@ back). Try it with the baby too, or both at once. Reload in the middle: the clot
 - Changed / asked for:
 - Is the scrub/rinse amount right (now 60% soapy, then nearly all rinsed)? Are the bouncing hints clear?
 - Should the clothes go back on by themselves if the giraffe leaves the pond without re-dressing?
+
+## M4: Bedtime (barn)
+
+_To be filled by the designer._
+
+Try: wait for a bed bubble (or, in a dev build, run `__giraffe.forceNeed('mommy', 'sleepy')`). Bring
+mommy to the red barn (walking her in, or in the cart: riding in the cart counts too). At the barn a
+light switch appears in the bottom-left corner and wiggles while a sleepy giraffe is inside. Flip it:
+the lights dim, stars and a sleepy moon come out, she slowly closes her eyes (a giraffe left outside
+stays awake). Taps on the world do nothing at night; the switch turns the lights back on early. After
+90 seconds dawn comes by itself: a warm glow, she opens her eyes, giggles, a heart, and the bubble is
+gone. Reload in the middle of the night: it is still night.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- Is 90 s of night right ("a few minutes" in the design doc)? Is it OK that only giraffes inside the
+  barn fall asleep? Should the switch stay hidden away from the barn?
