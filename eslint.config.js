@@ -25,6 +25,20 @@ export default tseslint.config(
     },
   },
   {
+    // The sound synth renders plain sample arrays: no Phaser, and no WebAudio (runs in unit tests).
+    files: ['src/audio/synth/**/*.ts', 'src/audio/sounds.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { paths: [{ name: 'phaser', message: 'The synth must not import Phaser.' }] }],
+      'no-restricted-globals': [
+        'error',
+        ...['AudioContext', 'OfflineAudioContext', 'AudioBuffer', 'window', 'document'].map((name) => ({
+          name,
+          message: 'The synth is pure: render samples, let synthBank.ts make AudioBuffers.',
+        })),
+      ],
+    },
+  },
+  {
     files: ['scripts/**', 'tests/**', '*.config.{js,ts}'],
     languageOptions: { globals: { ...globals.node } },
   },

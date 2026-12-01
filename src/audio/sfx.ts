@@ -1,87 +1,15 @@
 /**
  * Named sound map (build plan §4) with music and sound-effect buses.
  * One call site per effect: `sfx.play('eat.apple')`. Missing assets are silently skipped,
- * so code can call sounds before the audio files exist.
+ * so code can call sounds before they exist. Sounds come from recorded files when a SOUNDS entry
+ * lists any, otherwise from the synthesized bank (`synthBank.ts`, recipes in `synth/`).
  */
 import type Phaser from 'phaser';
 import type { Settings } from '../state/schema';
 import type { Store } from '../state/store';
+import { SOUNDS, soundKey, type Bus, type SoundDef, type SoundName } from './sounds';
 
-export type Bus = 'music' | 'sfx';
-
-export interface SoundDef {
-  bus: Bus;
-  /** Files relative to the site root (e.g. 'audio/crunch.ogg'). Empty until assets exist. */
-  files: readonly string[];
-  loop?: boolean;
-}
-
-export const SOUNDS = {
-  'music.day': { bus: 'music', files: [], loop: true },
-  /** The lullaby loop (bedtime, M4). */
-  'music.night': { bus: 'music', files: [], loop: true },
-  'giraffe.pickup': { bus: 'sfx', files: [] },
-  'giraffe.drop': { bus: 'sfx', files: [] },
-  'eat.leaf': { bus: 'sfx', files: [] },
-  'eat.apple': { bus: 'sfx', files: [] },
-  'eat.carrot': { bus: 'sfx', files: [] },
-  /** Crunch variants for the earned foods (M8): a soft squish, a juicy slurp, a leafy nibble. */
-  'eat.banana': { bus: 'sfx', files: [] },
-  'eat.watermelon': { bus: 'sfx', files: [] },
-  'eat.acacia': { bus: 'sfx', files: [] },
-  'need.met': { bus: 'sfx', files: [] },
-  'bath.scrub': { bus: 'sfx', files: [] },
-  'bath.splash': { bus: 'sfx', files: [] },
-  /** An undressed item folds and lands on the pile. */
-  'bath.fold': { bus: 'sfx', files: [] },
-  /** A pile item goes back on. */
-  'bath.dress': { bus: 'sfx', files: [] },
-  /** Gentle "doesn't fit" (wrong-size clothes). */
-  'bath.nope': { bus: 'sfx', files: [] },
-  'slide.wheee': { bus: 'sfx', files: [] },
-  'slide.land': { bus: 'sfx', files: [] },
-  'swing.squeak': { bus: 'sfx', files: [], loop: true },
-  'merry.loop': { bus: 'sfx', files: [], loop: true },
-  'trampoline.boing': { bus: 'sfx', files: [] },
-  'ball.bonk': { bus: 'sfx', files: [] },
-  /** Ointment squeezed onto a boo-boo. */
-  'doctor.squirt': { bus: 'sfx', files: [] },
-  'doctor.pat': { bus: 'sfx', files: [] },
-  'mommy.kiss': { bus: 'sfx', files: [] },
-  /** Presents (M8): mommy's "Thank you!" voice sting, the lid popping off, and the sparkle. */
-  'present.thanks': { bus: 'sfx', files: [] },
-  'present.pop': { bus: 'sfx', files: [] },
-  'present.sparkle': { bus: 'sfx', files: [] },
-  /** Presents (M8): the box lands in front of the player (a soft thump-jingle). */
-  'present.land': { bus: 'sfx', files: [] },
-  /** Presents (M8): the new item lands in the basket / on its rack (a little "whoosh-ding"). */
-  'present.arrive': { bus: 'sfx', files: [] },
-  'ui.switch': { bus: 'sfx', files: [] },
-  'ui.tap': { bus: 'sfx', files: [] },
-  /** The ball rolling away after a flick (M5). */
-  'ball.roll': { bus: 'sfx', files: [] },
-  /** The hat-tilt gag: a little "boop" as the giraffe shakes its hat straight (M5). */
-  'play.hatShake': { bus: 'sfx', files: [] },
-  /** A soft little "ouchie" when a boo-boo happens (M6). */
-  'booboo.ouch': { bus: 'sfx', files: [] },
-  /** The soft brush dips into the bucket of warm water (picked up / put back) (M6). */
-  'doctor.dip': { bus: 'sfx', files: [] },
-  /** Gentle brushing over the boo-boo (M6). */
-  'doctor.scrub': { bus: 'sfx', files: [] },
-  /** A little chime: the boo-boo is washed clean (M6). */
-  'doctor.clean': { bus: 'sfx', files: [] },
-  /** Dress-up (M7): an item from the rack goes on (a soft swish + sparkle). */
-  'dressUp.wear': { bus: 'sfx', files: [] },
-  /** Dress-up (M7): an item goes back on its hook (a little hanger clink). */
-  'dressUp.takeOff': { bus: 'sfx', files: [] },
-  /** Dress-up (M7): gentle "doesn't fit" for a wrong-size item (never a harsh buzzer). */
-  'dressUp.nope': { bus: 'sfx', files: [] },
-} as const satisfies Record<string, SoundDef>;
-
-export type SoundName = keyof typeof SOUNDS;
-
-/** The Phaser cache/audio key for a sound name. */
-export const soundKey = (name: SoundName): string => `snd:${name}`;
+export { SOUNDS, soundKey, type Bus, type SoundDef, type SoundName } from './sounds';
 
 /** Volume for a bus given the settings (mute is applied globally on the sound manager). */
 export function busVolume(settings: Settings, bus: Bus): number {
@@ -100,14 +28,31 @@ export interface Sfx {
   attach(sound: Phaser.Sound.BaseSoundManager, cache: Phaser.Cache.BaseCache): void;
   /** Plays a one-shot or looping effect. No-op if the asset is missing. */
   play(name: SoundName): Phaser.Sound.BaseSound | null;
-  /** Switches the background music (only one music track plays at a time). */
+  /**
+   * Switches the background music (only one music track plays at a time). Music that isn't
+   * ready yet (still being synthesized) starts as soon as it is.
+   */
   playMusic(name: SoundName | null): void;
+  /** Hooks up the synthesized sound bank, which renders sounds that are not in the cache yet. */
+  useBank(bank: SoundBank): void;
+  /** The bank calls this when a sound becomes available (starts music that was waiting for it). */
+  soundReady(name: SoundName): void;
+  /** For tests and debugging: the music asked for, and whether it is playing or still waiting. */
+  musicStatus(): { name: SoundName | null; playing: boolean; waiting: boolean };
+}
+
+/** Something that can make a missing sound available later (see `synthBank.ts`). */
+export interface SoundBank {
+  request(name: SoundName): void;
 }
 
 export function createSfx(store: Store): Sfx {
   let manager: Phaser.Sound.BaseSoundManager | null = null;
   let audioCache: Phaser.Cache.BaseCache | null = null;
   let music: { name: SoundName; sound: Phaser.Sound.BaseSound } | null = null;
+  /** Music asked for before its buffer existed. */
+  let waitingMusic: SoundName | null = null;
+  let bank: SoundBank | null = null;
   const playing = new Set<{ bus: Bus; sound: Phaser.Sound.BaseSound }>();
 
   const setVolume = (sound: Phaser.Sound.BaseSound, volume: number): void => {
@@ -124,7 +69,11 @@ export function createSfx(store: Store): Sfx {
 
   const create = (name: SoundName): Phaser.Sound.BaseSound | null => {
     const key = soundKey(name);
-    if (!manager || !audioCache?.exists(key)) return null;
+    if (!manager) return null;
+    if (!audioCache?.exists(key)) {
+      bank?.request(name);
+      return null;
+    }
     const def: SoundDef = SOUNDS[name];
     try {
       return manager.add(key, {
@@ -167,11 +116,29 @@ export function createSfx(store: Store): Sfx {
       music?.sound.stop();
       music?.sound.destroy();
       music = null;
+      waitingMusic = null;
       if (name === null) return;
       const sound = create(name);
-      if (!sound) return;
+      if (!sound) {
+        waitingMusic = name;
+        return;
+      }
       music = { name, sound };
       sound.play();
+    },
+    useBank(b) {
+      bank = b;
+      if (waitingMusic) bank.request(waitingMusic);
+    },
+    soundReady(name) {
+      if (waitingMusic === name && !music) this.playMusic(name);
+    },
+    musicStatus() {
+      return {
+        name: music?.name ?? waitingMusic,
+        playing: music?.sound.isPlaying ?? false,
+        waiting: waitingMusic !== null,
+      };
     },
   };
 }

@@ -188,6 +188,36 @@ one the real way. A present that hasn't been opened yet comes again after a relo
 - The present box stays where it was set down: if you scroll away, it waits there. Should it follow
   the screen?
 
+## M9: Sound
+
+_To be filled by the designer._
+
+Try: play with the sound on (tap once anywhere first: tablets only allow sound after a tap). Every
+sound is now made by the game itself, so nothing is silent any more. Listen for: gentle marimba
+music in the day and a music-box lullaby at night (both loop without a gap: listen for a hiccup
+about every 24 seconds); a happy "mm-hm!" hum when you pick a giraffe up and a soft thump when you
+put it down; a different crunch for each food (leaf rustle, crisp apple, carrot snap, squishy
+banana, slurpy watermelon, nibbly acacia); a little giggle whenever a need is met; bubbly scrubbing
+and a splash at the pond; "wheee!" down the slide, a boing on the trampoline, a creaky swing that
+stops when the swing does, a music box on the merry-go-round, bonk and roll for the ball; at the
+doctor a soft "ouchie", a plop in the bucket, gentle brushing, a squirt, two pats and mommy's
+"mwah"; the light-switch click; a hanger clink at the racks and a soft "mm-mm" when something
+doesn't fit; and for presents, mommy's sung "Thank you!" (two notes, high then lower) with a chime,
+the lid pop and a sparkle. The mute button and the music / sound volumes affect all of it.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- Volume balance: is the music quiet enough under the sounds? Is any sound too loud or too soft
+  (the crunches, the click and the tap are meant to be small)?
+- The voices ("Thank you!", "wheee", the giggle, "mwah", "ouchie") are sung "oo / ee" sounds, not
+  real words. Are they cute enough, or should a grown-up record "Thank you!" and "wheee"? (A
+  recording can be dropped in without code changes: see `assets/audio/CREDITS.md`.)
+- Is the day music too busy or too sleepy for a 2–3 year old? Is 24 seconds long enough before it
+  repeats?
+- Does the swing squeak get annoying? It could be softer, or squeak only on the first few swings.
+
 ## M10: Grown-up corner & reduce motion
 
 _To be filled by the designer._
