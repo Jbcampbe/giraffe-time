@@ -33,7 +33,8 @@ Change requests from the designer go into the design doc first, then into code.
 - `src/state/needs.ts`: pure need logic (tick, resolve, mood). **`ALLOWED_NEEDS`** is the one list of
   needs that may appear: each activity milestone appends its need (M3 `'dirty'`, M4 `'sleepy'`,
   M5 `'bored'`); `'hurt'` never ticks (boo-boos, M6). `ACTIVITY_RESOLVES` maps activity → need.
-- `src/state/foods.ts`: `FoodId`, `FOOD_IDS`, `STARTING_FOODS`; the basket shows `inventory.foods`.
+- `src/state/foods.ts`: `FoodId`, `FOOD_IDS`, `STARTING_FOODS`; the basket shows `inventory.foods`
+  (earned foods, M8: banana, watermelon, acacia).
 - `src/state/clothes.ts`: clothes catalog (`CLOTHES`: slot, size `'mommy'|'baby'`, art key), `STARTING_CLOTHES`,
   `STARTING_OUTFITS` (both start wearing a hat + bow). State: `giraffes[id].outfit` (slot → item) and
   `inventory.clothes`. Art in `src/entities/clothesArt.ts`; `World` applies outfits to the rig.
@@ -84,6 +85,18 @@ Change requests from the designer go into the design doc first, then into code.
   `bedtime/lightsOff` / `bedtime/lightsOn` (creators in `bedtimeActions.ts`); dawn comes from
   `needs/tick` after `NIGHT_LENGTH_MS` (also for a night that ended while the app was closed), and no
   needs appear while it is dark. Only sleepers (in the barn when the lights went off) get 'sleepy' met.
+- `src/state/rewards.ts` (M8): pure rewards rules: `recordMetNeeds` (present roll: none for met needs
+  1–5, `PRESENT_CHANCE` on 6–9, certain on the 10th, count resets after a present, frozen while one is
+  pending), `UNLOCK_ORDER` (banana, dresses, watermelon, shirts, acacia, flower hats, shoes, necklaces,
+  bead hats; then confetti), `presentContents`/`openPresent` (contents = first unowned unlock, decided
+  at opening: progress *is* the inventory), `deliveryBlock`. `reduce` counts the needs each
+  `needs/activityDone`, `needs/tick`, `bedtime/lightsOn`, `doctor/bandage` met (`metNeedsBetween`) and
+  rolls from the action's seed. Saved as `state.rewards = { metNeeds, pending }` (SAVE_VERSION 7).
+  Actions `rewards/open`, `rewards/force`, `rewards/holdOff`.
+- `src/scenes/activities/Rewards.ts` (M8): delivery (walk to the front of the view, "Thank you!" bubble,
+  box), tap to open, confetti, item flies to the basket / racks (or off-screen toward them). Art in
+  `src/entities/rewardsArt.ts`. Test hooks: `rewardsStatus`, `forcePresent`, `presentPoint`,
+  `metNeedsUntilPresent`, `meetNeeds`, `holdOffPresents` (other e2e specs that meet many needs call it).
 - `src/scenes/activities/Bedtime.ts` (M4): the barn's light switch (bottom-left, only at the barn),
   the night overlay (camera space, swallows taps; HUD stays usable), stars + moon, eyes, lullaby
   (`music.night`). Art in `src/entities/bedtimeArt.ts`. Test hooks: `bedtimeStatus`,

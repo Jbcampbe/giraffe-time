@@ -37,6 +37,7 @@ import {
   type NeedKind,
   type NeedsState,
 } from './needs';
+import { forcePresent, holdOffPresents, metNeedsBetween, openPresent, recordMetNeeds } from './rewards';
 import { rngFromSeed } from './rng';
 import { createDefaultState, GIRAFFE_IDS, type GameState, type GiraffeId } from './schema';
 import { clampCartX, nearestGroundSpot } from './world';
@@ -98,7 +99,13 @@ export type Action =
   /** Dress-up (M7): giraffe `id` takes off the item in `slot`; it goes back to its rack (only at the shed). */
   | { type: 'dressUp/takeOff'; id: GiraffeId; slot: ClothingSlot }
   /** The player now owns `items` (they appear on the racks): rewards (M8), dev hooks. */
-  | { type: 'clothes/unlock'; items: ItemId[] };
+  | { type: 'clothes/unlock'; items: ItemId[] }
+  /** Rewards (M8): the player opened the present; what's inside goes to the basket / racks (rewards.ts). */
+  | { type: 'rewards/open' }
+  /** A present right now, as if one was just earned (dev/test hook; no dice). */
+  | { type: 'rewards/force'; now: number }
+  /** The met-need count starts again, as if a present just came (dev/test hook: no surprise presents soon). */
+  | { type: 'rewards/holdOff' };
 
 export type Listener = (state: GameState, prev: GameState, action: Action) => void;
 
@@ -124,8 +131,34 @@ function withGiraffe(state: GameState, id: GiraffeId, g: GameState['giraffes'][G
   return { ...state, giraffes: { ...state.giraffes, [id]: g } };
 }
 
-/** Pure reducer: returns a new state (or the same object when nothing changed). */
+/** Actions that can meet a need (and so count toward a surprise present, M8). */
+type MeetsNeeds = Extract<Action, { type: 'needs/activityDone' | 'needs/tick' | 'bedtime/lightsOn' | 'doctor/bandage' }>;
+
+function meetsNeeds(action: Action): action is MeetsNeeds {
+  return (
+    action.type === 'needs/activityDone' ||
+    action.type === 'needs/tick' ||
+    action.type === 'bedtime/lightsOn' ||
+    action.type === 'doctor/bandage'
+  );
+}
+
+/** Mixed into the action's seed so the present roll doesn't reuse the need timers' random numbers. */
+const PRESENT_ROLL_SALT = 0x9e3779b9;
+
+/**
+ * Pure reducer: returns a new state (or the same object when nothing changed).
+ * Every need an action meets is counted toward a surprise present (rewards.ts), rolled from the
+ * action's seed.
+ */
 export function reduce(state: GameState, action: Action): GameState {
+  const next = reduceAction(state, action);
+  if (next === state || !meetsNeeds(action)) return next;
+  const met = metNeedsBetween(state, next);
+  return recordMetNeeds(next, met, action.now, rngFromSeed(action.seed ^ PRESENT_ROLL_SALT));
+}
+
+function reduceAction(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'state/loaded':
       return action.state;
@@ -217,6 +250,12 @@ export function reduce(state: GameState, action: Action): GameState {
       return takeOffToRack(state, action.id, action.slot);
     case 'clothes/unlock':
       return unlockClothes(state, action.items);
+    case 'rewards/open':
+      return openPresent(state);
+    case 'rewards/force':
+      return forcePresent(state, action.now);
+    case 'rewards/holdOff':
+      return holdOffPresents(state);
     default: {
       // Exhaustiveness check: a new Action without a case is a type error here.
       const exhaustive: never = action;

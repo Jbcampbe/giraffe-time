@@ -16,9 +16,10 @@ import { EPOCH_ENV, type SaveEnv } from './clock';
 import { createDoctorState, normalizeDoctorState, normalizeLastBooBooAt, reconcileHurt, type DoctorState } from './doctor';
 import { normalizeFoods, STARTING_FOODS, type FoodId } from './foods';
 import { createNeedsState, normalizeNeedsState, type NeedsState } from './needs';
+import { createRewardsState, normalizeRewardsState, type RewardsState } from './rewards';
 import { clampCartX, nearestGroundSpot } from './world';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type GiraffeId = 'mommy' | 'baby';
 export const GIRAFFE_IDS: readonly GiraffeId[] = ['mommy', 'baby'];
@@ -78,7 +79,11 @@ export interface GameState {
   night: NightState | null;
   /** When the last boo-boo happened (M6): at most one per BOOBOO_MIN_INTERVAL_MS. null: never. */
   lastBooBooAt: number | null;
-  // Later: unlock progress and met-need counter (M8).
+  /**
+   * Rewards (M8, see rewards.ts): met needs since the last present and the present waiting to be
+   * opened. Unlock progress is the inventory itself.
+   */
+  rewards: RewardsState;
 }
 
 /**
@@ -101,6 +106,7 @@ export function createDefaultState(env: SaveEnv = EPOCH_ENV): GameState {
     inventory: { foods: [...STARTING_FOODS], clothes: [...STARTING_CLOTHES] },
     night: null,
     lastBooBooAt: null,
+    rewards: createRewardsState(),
   };
 }
 
@@ -182,6 +188,12 @@ export const MIGRATIONS: MigrationChain = {
     });
     return { ...raw, giraffes: { ...giraffes, mommy: upgrade('mommy'), baby: upgrade('baby') }, lastBooBooAt: null };
   },
+  /**
+   * v6 → v7 (M8): rewards. The met-need count starts at 0 and no present is waiting. Unlock
+   * progress needs no field: it is read from the inventory (clothes a dev hook already gave count
+   * as earned, so the next present brings the first item still missing).
+   */
+  6: (raw) => ({ ...raw, rewards: createRewardsState() }),
 };
 
 function isRecord(value: unknown): value is RawSave {
@@ -282,6 +294,7 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
     inventory: { foods: normalizeFoods(inventory.foods), clothes },
     night: normalizeNightState(raw.night, env.now),
     lastBooBooAt: normalizeLastBooBooAt(raw.lastBooBooAt, env.now),
+    rewards: normalizeRewardsState(raw.rewards, env.now),
   };
 }
 

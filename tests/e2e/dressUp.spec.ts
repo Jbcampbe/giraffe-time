@@ -63,7 +63,7 @@ test('M7: dress-up shed: take off, wrong size refused, dress up, swap, reload ke
   await drag(page, hat, babyRack);
   await page.waitForTimeout(800);
   expect(await outfit(page, 'mommy')).toEqual({ hat: 'hat.sun.mommy' });
-  expect(await page.evaluate(() => window.__giraffe!.giraffeOutfit('mommy')!.slots.hat)).toBe('clothes.hat.sun.mommy');
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.giraffeOutfit('mommy')!.slots.hat)).toBe('clothes.hat.sun.mommy');
 
   // New clothes (as a present would bring): dress mommy, and swap her sun hat for the flower hat.
   await page.evaluate(() => window.__giraffe!.unlockClothes());

@@ -211,3 +211,22 @@ export const RACK_CELL_PX = 104;
 export const DRESSUP_DROP_MARGIN = 40;
 /** A worn item dropped at least this far from its giraffe's body (game px) goes back to its rack. */
 export const DRESSUP_UNDRESS_DROP_DISTANCE = 90;
+
+// --- Rewards (M8) -------------------------------------------------------------
+// (The present roll itself, PRESENT_MIN_MET_NEEDS / PRESENT_CHANCE / PRESENT_GUARANTEED_BY, is in
+// the Surprise presents section above.)
+/** A present earned by a met need is delivered this long after (the giggle and heart play first). */
+export const PRESENT_DELIVERY_DELAY_MS = 2_500;
+/** Mommy and baby walk over to the front of the screen in at most this long. */
+export const PRESENT_WALK_MAX_MS = 2_600;
+/** Where they stand: this far left (mommy) / right (baby) of the screen's middle (game px). */
+export const PRESENT_MOMMY_OFFSET_PX = 260;
+export const PRESENT_BABY_OFFSET_PX = 230;
+/** The "Thank you!" bubble shows this long before the box is handed over. */
+export const PRESENT_THANKS_MS = 1_400;
+/** The present box (also its touch target, >= MIN_HIT_AREA_PX) in game px. */
+export const PRESENT_BOX_PX = 170;
+/** Opening: the lid pops, then the new item flies to the basket / rack over this long. */
+export const PRESENT_FLY_MS = 1_100;
+/** Confetti pieces per opened present (an all-earned confetti present gets twice as many). */
+export const PRESENT_CONFETTI_PIECES = 36;

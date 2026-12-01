@@ -40,6 +40,7 @@ test('M5: playground: slide, trampoline, swings, merry-go-round and ball each me
   await page.evaluate(() => {
     const h = window.__giraffe!;
     h.holdOffBooBoos(); // a slide trip may bump a knee (M6): not in this test
+    h.holdOffPresents(); // five met needs here: no surprise present (M8) walking them off mid-test
     const pg = h.placeStation('playground');
     h.placeGiraffe('mommy', pg.x - 60, 960);
     h.centerCameraOn(pg.x);
@@ -95,7 +96,11 @@ test('M5: playground: slide, trampoline, swings, merry-go-round and ball each me
   await expect.poll(() => page.evaluate(() => window.__giraffe!.giraffe('baby')!.walking)).toBe(false);
 
   // Merry-go-round: a ride with music, then she hops off.
-  await page.evaluate(() => window.__giraffe!.forceNeed('mommy', 'bored'));
+  await page.evaluate(() => {
+    const h = window.__giraffe!;
+    h.holdOffPresents(); // in case a need came up by itself and was met by play
+    h.forceNeed('mommy', 'bored');
+  });
   await dropOn(page, 'mommy', 'merry');
   await expect.poll(() => page.evaluate(() => window.__giraffe!.playgroundStatus('mommy')!.station)).toBe('merry');
   await expect.poll(() => need(page, 'mommy'), { timeout: 30_000 }).toBeNull();

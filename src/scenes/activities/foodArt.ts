@@ -11,6 +11,9 @@ export const FOOD_TEXTURE: Readonly<Record<FoodId, string>> = {
   leaves: 'food.leaves',
   apple: 'food.apple',
   carrot: 'food.carrot',
+  banana: 'food.banana',
+  watermelon: 'food.watermelon',
+  acacia: 'food.acacia',
 };
 
 /** The crunch variant for each food (build plan §4). */
@@ -18,6 +21,9 @@ export const FOOD_SOUND: Readonly<Record<FoodId, SoundName>> = {
   leaves: 'eat.leaf',
   apple: 'eat.apple',
   carrot: 'eat.carrot',
+  banana: 'eat.banana',
+  watermelon: 'eat.watermelon',
+  acacia: 'eat.acacia',
 };
 
 /** The basket is two layers so foods sit *in* it: the back (inside) below them, the front above. */
@@ -91,6 +97,61 @@ function drawCarrot(g: Phaser.GameObjects.Graphics): void {
   g.lineBetween(-8, 30, 0, 30);
 }
 
+function drawBanana(g: Phaser.GameObjects.Graphics): void {
+  // A little bunch of two bananas: fat crescents, stems up top.
+  const banana = (dx: number, tilt: number): void => {
+    g.translateCanvas(dx, 0);
+    g.rotateCanvas(tilt);
+    g.fillStyle(0xe0b21c, 1);
+    g.fillEllipse(0, 6, 40, 92);
+    g.fillStyle(0xffe14d, 1);
+    g.fillEllipse(-3, 4, 32, 84);
+    g.fillStyle(0xfff3a0, 0.8);
+    g.fillEllipse(-8, -4, 8, 44);
+    g.fillStyle(0x6b4220, 1);
+    g.fillRoundedRect(-5, -46, 10, 14, 3);
+    g.fillCircle(0, 50, 5);
+    g.rotateCanvas(-tilt);
+    g.translateCanvas(-dx, 0);
+  };
+  banana(-14, -0.35);
+  banana(14, 0.35);
+}
+
+function drawWatermelon(g: Phaser.GameObjects.Graphics): void {
+  // A big smiley slice: green rind, pale band, pink flesh, black seeds.
+  g.fillStyle(0x2f8a3a, 1);
+  g.slice(0, -20, 54, 0, Math.PI, false);
+  g.fillPath();
+  g.fillStyle(0xd9f2b0, 1);
+  g.slice(0, -20, 46, 0, Math.PI, false);
+  g.fillPath();
+  g.fillStyle(0xff6f8e, 1);
+  g.slice(0, -20, 40, 0, Math.PI, false);
+  g.fillPath();
+  g.fillStyle(0x2b1d14, 1);
+  for (const [x, y] of [[-22, -6], [0, 2], [22, -6], [-10, 8], [10, 8]] as const) g.fillEllipse(x, y, 6, 10);
+}
+
+function drawAcacia(g: Phaser.GameObjects.Graphics): void {
+  // A sprig of acacia: a green stem with fluffy yellow pompom flowers.
+  g.lineStyle(7, 0x4f8a2f, 1);
+  g.lineBetween(0, 50, 0, -10);
+  g.lineBetween(0, 14, -26, -14);
+  g.lineBetween(0, 6, 26, -20);
+  g.fillStyle(0x6cc94e, 1);
+  g.fillEllipse(-14, 30, 22, 10);
+  g.fillEllipse(14, 24, 22, 10);
+  for (const [x, y, r] of [[0, -26, 20], [-30, -22, 17], [30, -28, 17]] as const) {
+    g.fillStyle(0xf2b800, 1);
+    g.fillCircle(x, y, r);
+    g.fillStyle(0xffe066, 1);
+    g.fillCircle(x - 3, y - 3, r * 0.7);
+    g.fillStyle(0xfff4b0, 1);
+    for (let a = 0; a < 6; a++) g.fillCircle(x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, 3);
+  }
+}
+
 const BASKET_W = BASKET_BOX.right - BASKET_BOX.left - 30;
 
 function drawBasketBack(g: Phaser.GameObjects.Graphics): void {
@@ -126,6 +187,9 @@ const DRAW: Record<FoodId, (g: Phaser.GameObjects.Graphics) => void> = {
   leaves: drawLeaves,
   apple: drawApple,
   carrot: drawCarrot,
+  banana: drawBanana,
+  watermelon: drawWatermelon,
+  acacia: drawAcacia,
 };
 
 export function ensureFoodTextures(scene: Phaser.Scene): void {

@@ -3,10 +3,18 @@
  * To add a food: extend FoodId and FOOD_IDS here, then give it art + a crunch sound in
  * src/scenes/activities/foodArt.ts.
  */
-export type FoodId = 'leaves' | 'apple' | 'carrot';
+export type FoodId =
+  // Starting foods (build plan §1).
+  | 'leaves'
+  | 'apple'
+  | 'carrot'
+  // Earned (M8), in this order (see UNLOCK_ORDER in rewards.ts).
+  | 'banana'
+  | 'watermelon'
+  | 'acacia';
 
 /** Every known food, in basket order. */
-export const FOOD_IDS: readonly FoodId[] = ['leaves', 'apple', 'carrot'];
+export const FOOD_IDS: readonly FoodId[] = ['leaves', 'apple', 'carrot', 'banana', 'watermelon', 'acacia'];
 
 /** What the basket holds on a fresh save (build plan §1). */
 export const STARTING_FOODS: readonly FoodId[] = ['leaves', 'apple', 'carrot'];

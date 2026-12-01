@@ -25,6 +25,10 @@ export const SOUNDS = {
   'eat.leaf': { bus: 'sfx', files: [] },
   'eat.apple': { bus: 'sfx', files: [] },
   'eat.carrot': { bus: 'sfx', files: [] },
+  /** Crunch variants for the earned foods (M8): a soft squish, a juicy slurp, a leafy nibble. */
+  'eat.banana': { bus: 'sfx', files: [] },
+  'eat.watermelon': { bus: 'sfx', files: [] },
+  'eat.acacia': { bus: 'sfx', files: [] },
   'need.met': { bus: 'sfx', files: [] },
   'bath.scrub': { bus: 'sfx', files: [] },
   'bath.splash': { bus: 'sfx', files: [] },
@@ -44,9 +48,14 @@ export const SOUNDS = {
   'doctor.squirt': { bus: 'sfx', files: [] },
   'doctor.pat': { bus: 'sfx', files: [] },
   'mommy.kiss': { bus: 'sfx', files: [] },
+  /** Presents (M8): mommy's "Thank you!" voice sting, the lid popping off, and the sparkle. */
   'present.thanks': { bus: 'sfx', files: [] },
   'present.pop': { bus: 'sfx', files: [] },
   'present.sparkle': { bus: 'sfx', files: [] },
+  /** Presents (M8): the box lands in front of the player (a soft thump-jingle). */
+  'present.land': { bus: 'sfx', files: [] },
+  /** Presents (M8): the new item lands in the basket / on its rack (a little "whoosh-ding"). */
+  'present.arrive': { bus: 'sfx', files: [] },
   'ui.switch': { bus: 'sfx', files: [] },
   'ui.tap': { bus: 'sfx', files: [] },
   /** The ball rolling away after a flick (M5). */

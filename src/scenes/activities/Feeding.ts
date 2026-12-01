@@ -39,6 +39,7 @@ interface FoodItem {
 /** Basket layout: foods sit on the rim, this many per row. */
 const BASKET_PER_ROW = 3;
 const BASKET_SPACING = 112;
+const BASKET_ROW_RISE = 88;
 const BASKET_DEPTH = 1_100; // in front of every giraffe standing on the ground band
 const TREE_LEAF_DEPTH = 700; // in front of the scenery, behind the giraffes
 const TREE_LEAF_SCALE = 0.85;
@@ -87,8 +88,9 @@ export class Feeding {
       const row = Math.floor(i / BASKET_PER_ROW);
       const inRow = Math.min(BASKET_PER_ROW, foods.length - row * BASKET_PER_ROW);
       const col = i % BASKET_PER_ROW;
-      const home = { x: x + (col - (inRow - 1) / 2) * BASKET_SPACING, y: y + BASKET_RIM_Y - 40 - row * 60 };
-      this.basketItems.push(this.makeItem(food, 'basket', home, BASKET_DEPTH + 1 - row * 0.1, 1));
+      // Later rows (earned foods, M8) sit behind and peek out above the first one.
+      const home = { x: x + (col - (inRow - 1) / 2) * BASKET_SPACING, y: y + BASKET_RIM_Y - 40 - row * BASKET_ROW_RISE };
+      this.basketItems.push(this.makeItem(food, 'basket', home, BASKET_DEPTH + 1 - row * 0.1, row === 0 ? 1 : 0.92));
     });
   }
 

@@ -13,6 +13,7 @@ import type { BathTool } from './scenes/activities/Bath';
 import type { BedtimeViewStatus } from './scenes/activities/Bedtime';
 import type { DoctorStatus, DoctorTool } from './scenes/activities/Doctor';
 import type { DressUpStatus } from './scenes/activities/DressUp';
+import type { RewardsStatus } from './scenes/activities/Rewards';
 import { nightEndsAt } from './state/bedtime';
 import { systemClock } from './state/clock';
 import { bandageEndsAt, type BooBooSpot } from './state/doctor';
@@ -22,7 +23,9 @@ import type { BathStep } from './state/bath';
 import { CLOTHING_SLOTS, ITEM_IDS, type ClothingSlot, type ItemId } from './state/clothes';
 import type { FoodId } from './state/foods';
 import type { NeedKind } from './state/needs';
-import { forceNeed, needsTick } from './state/needsActions';
+import { activityDone, forceNeed, needsTick } from './state/needsActions';
+import { metNeedsUntilGuaranteed } from './state/rewards';
+import { forcePresent } from './state/rewardsActions';
 import type { GameState, GiraffeId } from './state/schema';
 import type { Store } from './state/store';
 import { placeById, type PlaceId } from './world/places';
@@ -160,6 +163,19 @@ export interface GiraffeTestHooks {
   dressUpWornPoint(id: GiraffeId, slot: ClothingSlot): Point | null;
   /** Gives the player clothes (default: every item), as a reward would (M8). */
   unlockClothes(items?: ItemId[]): void;
+  // --- M8: rewards -----------------------------------------------------------------------
+  /** The present in state (count, pending, next unlock) and what the scene shows (phase, flights). */
+  rewardsStatus(): RewardsStatus | null;
+  /** A present right now, as if just earned (it is delivered once the moment is right). */
+  forcePresent(): void;
+  /** Page coordinates of the present box while it waits to be tapped, or null. */
+  presentPoint(): Point | null;
+  /** How many more met needs make a present certain (PRESENT_GUARANTEED_BY minus the count). */
+  metNeedsUntilPresent(): number;
+  /** Meets `count` needs the real way (a 'hungry' bubble, then a meal), taking turns between the giraffes. */
+  meetNeeds(count: number): void;
+  /** No surprise presents for the next few met needs (the count starts again). */
+  holdOffPresents(): void;
 }
 
 declare global {
@@ -355,5 +371,20 @@ export function installTestHooks(game: Phaser.Game): void {
       return p ? worldToPage(p) : null;
     },
     unlockClothes: (items = [...ITEM_IDS]) => store.dispatch({ type: 'clothes/unlock', items }),
+    rewardsStatus: () => world()?.rewards?.status() ?? null,
+    forcePresent: () => store.dispatch(forcePresent()),
+    presentPoint() {
+      const p = world()?.rewards?.presentPoint();
+      return p ? worldToPage(p) : null;
+    },
+    metNeedsUntilPresent: () => metNeedsUntilGuaranteed(store.getState().rewards.metNeeds),
+    meetNeeds(count) {
+      for (let i = 0; i < count; i++) {
+        const id: GiraffeId = i % 2 === 0 ? 'mommy' : 'baby';
+        store.dispatch(forceNeed(id, 'hungry'));
+        store.dispatch(activityDone(id, 'feed'));
+      }
+    },
+    holdOffPresents: () => store.dispatch({ type: 'rewards/holdOff' }),
   };
 }

@@ -297,7 +297,7 @@ describe('saving (v5 → v6)', () => {
   it('upgrades a v5 save: no boo-boos, no bandages, no cooldown', () => {
     const result = migrate(structuredClone(v5), MIGRATIONS, env);
     expect(result.version).toBe(SAVE_VERSION);
-    expect(SAVE_VERSION).toBe(6);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(6);
     expect(result.lastBooBooAt).toBeNull();
     expect(result.giraffes.mommy.doctor).toEqual({ booboo: null, bandage: null });
     expect(result.giraffes.baby.doctor).toEqual({ booboo: null, bandage: null });

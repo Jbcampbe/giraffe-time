@@ -153,3 +153,37 @@ to the rack. Clothes stay on everywhere (the bath still takes them off); reload:
 - Should a dress and a shirt be wearable at the same time? Should putting on something give a
   heart/giggle, or should dress-up stay a quiet free-play activity (it meets no need)?
 - Are the rack signs (big face / small face) clear enough to tell whose rack is whose?
+
+## M8: Rewards
+
+_To be filled by the designer._
+
+Try: take good care of them. Every need you meet (a meal for a hungry giraffe, a bath, a night in the
+barn, a go at the playground, a bandage) counts. After 5 met needs, each one after that has a 30%
+chance of a surprise present, and the 10th always brings one; then the count starts again. A moment
+later (not at night, and not while someone is in the bath or at the doctor), mommy and baby walk
+over to the front of the screen, mommy says "Thank you!" (a speech bubble with a big heart, and a
+voice sting once there is audio), and they set a pink present box down in front of you. It wobbles:
+tap it. The lid pops off with confetti and sparkles, and the new thing flies to where it lives: a
+food to the basket at the savanna, a pair of clothes (one for mommy, one for the baby) to the racks
+at the shed. If that place is off-screen it flies off toward that side of the screen.
+The order never changes: banana, polka-dot dresses, watermelon, striped shirts, acacia flowers, flower
+hats, sparkly shoes, bead necklaces, bead hats. After that, presents are just a big burst of confetti.
+In a dev build, `__giraffe.forcePresent()` brings one right away, and `__giraffe.meetNeeds(10)` earns
+one the real way. A present that hasn't been opened yet comes again after a reload.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- We read "after 5 met needs, 30% on each later one, guaranteed by the 10th" as: no chance for met
+  needs 1–5, 30% on the 6th–9th, certain on the 10th, counting from the last present. Is that the
+  right pace (roughly one present every 7–8 met needs)?
+- Met needs don't count while a present is waiting to be opened. Fine, or should they keep counting?
+- Is the order right (food and clothes taking turns, then the rest of the clothes)? Should there be
+  more foods after acacia flowers (the build plan says "…")?
+- When everything is earned, presents are confetti only. Would stickers (with a place to put them)
+  be more fun?
+- The giraffes hop out of the cart to bring the present, and stay where they stopped. OK?
+- The present box stays where it was set down: if you scroll away, it waits there. Should it follow
+  the screen?

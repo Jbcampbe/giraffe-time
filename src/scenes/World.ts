@@ -16,6 +16,7 @@ import { Doctor } from './activities/Doctor';
 import { DressUp } from './activities/DressUp';
 import { Feeding } from './activities/Feeding';
 import { Playground, stationOfZone } from './activities/Playground';
+import { Rewards } from './activities/Rewards';
 import { CameraPan } from './CameraPan';
 import { SceneKeys } from './keys';
 import { drawWorld } from './worldArt';
@@ -35,6 +36,7 @@ export class World extends Phaser.Scene {
   playground!: Playground;
   doctor!: Doctor;
   dressUp!: DressUp;
+  rewards!: Rewards;
   private draggables: Draggable[] = [];
 
   constructor() {
@@ -75,6 +77,7 @@ export class World extends Phaser.Scene {
     this.playground = new Playground(this, this.giraffes);
     this.doctor = new Doctor(this, this.giraffes);
     this.dressUp = new DressUp(this, this.giraffes);
+    this.rewards = new Rewards(this, this.giraffes, this.cart, this.playground);
 
     // Start looking at mommy and the cart (so its handle isn't at the screen edge).
     const lookX = (this.giraffes.mommy.x + this.cart.x) / 2;
