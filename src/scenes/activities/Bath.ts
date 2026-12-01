@@ -45,6 +45,7 @@ import {
   BATH_BUBBLES_PER_CELL,
   BATH_FOLD_MS,
   BATH_GRID_CELL_PX,
+  BATH_PILE_ITEM_MAX_PX,
   BATH_REDRESS_DROP_MARGIN,
   BATH_RINSE_RADIUS,
   BATH_TOOL_SOUND_MS,
@@ -96,6 +97,8 @@ interface PileItem {
   image: Phaser.GameObjects.Image;
   draggable: Draggable;
   home: { x: number; y: number };
+  /** Resting scale on the pile: shrunk to fit BATH_PILE_ITEM_MAX_PX wide (big dresses), and folded flat. */
+  baseScaleX: number;
   baseScaleY: number;
 }
 
@@ -192,7 +195,7 @@ export class Bath {
           if (!existing.draggable.isDragging) {
             // Restart any bounce from the new spot (updateHints picks it up next frame).
             this.scene.tweens.killTweensOf(existing.image);
-            existing.image.setData('bouncing', false).setAngle(0).setScale(1, existing.baseScaleY).setPosition(home.x, home.y);
+            existing.image.setData('bouncing', false).setAngle(0).setScale(existing.baseScaleX, existing.baseScaleY).setPosition(home.x, home.y);
           }
         }
         existing.image.setDepth(TOWEL_DEPTH + 1 + w.index);
@@ -528,7 +531,7 @@ export class Bath {
       tweens: [
         { scaleY: 0.3, scaleX: 1.15, duration: BATH_FOLD_MS / 2, ease: 'Sine.easeInOut' },
         { scaleX: 0.75, scaleY: PILE_FOLD_SCALE_Y, angle: 8, duration: BATH_FOLD_MS / 2, ease: 'Back.easeOut' },
-        { x: target.home.x, y: target.home.y, angle: 0, scaleX: 1, duration: 420, ease: 'Sine.easeInOut' },
+        { x: target.home.x, y: target.home.y, angle: 0, scaleX: target.baseScaleX, scaleY: target.baseScaleY, duration: 420, ease: 'Sine.easeInOut' },
       ],
       onComplete: () => {
         carried.destroy();
@@ -557,14 +560,15 @@ export class Bath {
   // --- Re-dress (pile → giraffe) ------------------------------------------------------
 
   private makePileItem(item: ItemId, owner: GiraffeId, home: { x: number; y: number }, index: number): PileItem {
-    const baseScaleY = PILE_FOLD_SCALE_Y;
     const image = this.scene.add
       .image(home.x, home.y, CLOTHES[item].art)
-      .setScale(1, baseScaleY)
       .setDepth(TOWEL_DEPTH + 1 + index)
       .setName(`bath:pile:${item}`)
       .setVisible(!this.arriving.has(item));
-    const p: PileItem = { item, owner, image, home, baseScaleY, draggable: null as unknown as Draggable };
+    const baseScaleX = Math.min(1, BATH_PILE_ITEM_MAX_PX / image.width);
+    const baseScaleY = PILE_FOLD_SCALE_Y * baseScaleX;
+    image.setScale(baseScaleX, baseScaleY);
+    const p: PileItem = { item, owner, image, home, baseScaleX, baseScaleY, draggable: null as unknown as Draggable };
     const data: ClothingDragData = { from: 'pile', id: owner, item };
     p.draggable = new Draggable(this.scene, image, {
       kind: 'clothing',
@@ -576,7 +580,7 @@ export class Bath {
         this.scene.tweens.killTweensOf(image);
         image.setData('bouncing', false).setAngle(0);
         // Unfolds while carried.
-        this.scene.tweens.add({ targets: image, scaleY: 1.1, duration: 160 });
+        this.scene.tweens.add({ targets: image, scaleX: 1.1, scaleY: 1.1, duration: 160 });
       },
       onDrop: (zone) => {
         if (zone.id !== bodyZoneId(owner)) return false;
@@ -590,7 +594,7 @@ export class Bath {
           app().sfx.play('bath.nope');
           this.scene.tweens.add({ targets: image, angle: { from: -12, to: 12 }, duration: 80, yoyo: true, repeat: 2, onComplete: () => image.setAngle(0) });
         }
-        this.scene.tweens.add({ targets: image, scaleY: baseScaleY, duration: 200 });
+        this.scene.tweens.add({ targets: image, scaleX: baseScaleX, scaleY: baseScaleY, duration: 200 });
         return false; // snap back to the pile
       },
       onTap: () => {

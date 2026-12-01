@@ -41,6 +41,12 @@ export interface Place {
    * warm water (the soft brush rests in it), the ointment bottle and the bandage.
    */
   doctor?: { bucket: { x: number; y: number }; ointment: { x: number; y: number }; bandage: { x: number; y: number } };
+  /**
+   * The dress-up racks (shed only), in the foreground: mommy-sized and baby-sized. Each point is
+   * the top middle of the rack's item grid (see `rackCellPoint` in state/dressUp.ts). Both stand
+   * left of the shed, so a cart parked at the shed keeps its handle clear.
+   */
+  dressUp?: { racks: { mommy: { x: number; y: number }; baby: { x: number; y: number } } };
 }
 
 const STATION_Y = Math.round((GROUND_MIN_Y + GROUND_MAX_Y) / 2);
@@ -91,7 +97,14 @@ export const PLACES: readonly Place[] = [
       bandage: { x: 5340, y: GROUND_MAX_Y - 8 },
     },
   },
-  { id: 'shed', activity: 'dressup', x: 6550, width: 460, station: { x: 6550, y: STATION_Y } },
+  {
+    id: 'shed',
+    activity: 'dressup',
+    x: 6550,
+    width: 460,
+    station: { x: 6550, y: STATION_Y },
+    dressUp: { racks: { mommy: { x: 6040, y: 640 }, baby: { x: 6272, y: 640 } } },
+  },
 ];
 
 export function placeById(id: PlaceId): Place {

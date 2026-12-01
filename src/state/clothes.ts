@@ -1,6 +1,11 @@
 /**
  * Clothes (pure data + validation). Each item fits one outfit slot on one giraffe size.
- * The dress-up shed (M7) shows `inventory.clothes` on its racks; rewards (M8) add more items.
+ * The dress-up shed (M7, see dressUp.ts) shows the owned items nobody wears on its two racks;
+ * rewards (M8) add more items in `CLOTHES_UNLOCK_ORDER`.
+ *
+ * Slots: the design's five ("dress or shirt", hat, shoes, necklace, bow). Dresses and shirts share
+ * the one `'dress'` slot (it covers the torso), so a giraffe wears a dress *or* a shirt, and putting
+ * on one swaps the other back to the rack. The slot keeps the name `'dress'` because it is saved.
  *
  * To add an item: extend ItemId and CLOTHES here, then give it art in
  * src/entities/clothesArt.ts (texture key = `CLOTHES[id].art`).
@@ -14,7 +19,25 @@ export const CLOTHING_SLOTS: readonly ClothingSlot[] = ['dress', 'shoes', 'neckl
 /** Clothes come mommy-sized or baby-sized; a giraffe only wears its own size. */
 export type ClothingSize = GiraffeId;
 
-export type ItemId = 'hat.sun.mommy' | 'bow.pink.mommy' | 'hat.sun.baby' | 'bow.pink.baby';
+export type ItemId =
+  // Starting clothes (build plan §1).
+  | 'hat.sun.mommy'
+  | 'bow.pink.mommy'
+  | 'hat.sun.baby'
+  | 'bow.pink.baby'
+  // Earned (M8), see CLOTHES_UNLOCK_ORDER.
+  | 'dress.dots.mommy'
+  | 'dress.dots.baby'
+  | 'shirt.stripes.mommy'
+  | 'shirt.stripes.baby'
+  | 'hat.flower.mommy'
+  | 'hat.flower.baby'
+  | 'shoes.sparkle.mommy'
+  | 'shoes.sparkle.baby'
+  | 'necklace.beads.mommy'
+  | 'necklace.beads.baby'
+  | 'hat.beads.mommy'
+  | 'hat.beads.baby';
 
 export interface ClothingItem {
   slot: ClothingSlot;
@@ -23,12 +46,24 @@ export interface ClothingItem {
   art: string;
 }
 
-/** Every known item, in rack order. */
+/** Every known item, in rack order (the art key is always `clothes.<item id>`). */
 export const CLOTHES: Readonly<Record<ItemId, ClothingItem>> = {
   'hat.sun.mommy': { slot: 'hat', size: 'mommy', art: 'clothes.hat.sun.mommy' },
   'bow.pink.mommy': { slot: 'bow', size: 'mommy', art: 'clothes.bow.pink.mommy' },
   'hat.sun.baby': { slot: 'hat', size: 'baby', art: 'clothes.hat.sun.baby' },
   'bow.pink.baby': { slot: 'bow', size: 'baby', art: 'clothes.bow.pink.baby' },
+  'dress.dots.mommy': { slot: 'dress', size: 'mommy', art: 'clothes.dress.dots.mommy' },
+  'dress.dots.baby': { slot: 'dress', size: 'baby', art: 'clothes.dress.dots.baby' },
+  'shirt.stripes.mommy': { slot: 'dress', size: 'mommy', art: 'clothes.shirt.stripes.mommy' },
+  'shirt.stripes.baby': { slot: 'dress', size: 'baby', art: 'clothes.shirt.stripes.baby' },
+  'hat.flower.mommy': { slot: 'hat', size: 'mommy', art: 'clothes.hat.flower.mommy' },
+  'hat.flower.baby': { slot: 'hat', size: 'baby', art: 'clothes.hat.flower.baby' },
+  'shoes.sparkle.mommy': { slot: 'shoes', size: 'mommy', art: 'clothes.shoes.sparkle.mommy' },
+  'shoes.sparkle.baby': { slot: 'shoes', size: 'baby', art: 'clothes.shoes.sparkle.baby' },
+  'necklace.beads.mommy': { slot: 'necklace', size: 'mommy', art: 'clothes.necklace.beads.mommy' },
+  'necklace.beads.baby': { slot: 'necklace', size: 'baby', art: 'clothes.necklace.beads.baby' },
+  'hat.beads.mommy': { slot: 'hat', size: 'mommy', art: 'clothes.hat.beads.mommy' },
+  'hat.beads.baby': { slot: 'hat', size: 'baby', art: 'clothes.hat.beads.baby' },
 };
 
 export const ITEM_IDS: readonly ItemId[] = Object.keys(CLOTHES) as ItemId[];
@@ -38,6 +73,20 @@ export type Outfit = Partial<Record<ClothingSlot, ItemId>>;
 
 /** Build plan §1: 1 hat and 1 bow each for mommy and baby. */
 export const STARTING_CLOTHES: readonly ItemId[] = ['hat.sun.mommy', 'bow.pink.mommy', 'hat.sun.baby', 'bow.pink.baby'];
+
+/**
+ * The clothes rewards unlock (M8), in this fixed order (build plan §1: dresses → shirts →
+ * flower hat → shoes → necklaces → bead hat). Each entry is one present: a matching pair, one for
+ * mommy's rack and one for the baby's. Together with STARTING_CLOTHES this covers every item.
+ */
+export const CLOTHES_UNLOCK_ORDER: readonly (readonly ItemId[])[] = [
+  ['dress.dots.mommy', 'dress.dots.baby'],
+  ['shirt.stripes.mommy', 'shirt.stripes.baby'],
+  ['hat.flower.mommy', 'hat.flower.baby'],
+  ['shoes.sparkle.mommy', 'shoes.sparkle.baby'],
+  ['necklace.beads.mommy', 'necklace.beads.baby'],
+  ['hat.beads.mommy', 'hat.beads.baby'],
+];
 
 /** A fresh save starts with both giraffes wearing their hat and bow. */
 export const STARTING_OUTFITS: Readonly<Record<GiraffeId, Outfit>> = {

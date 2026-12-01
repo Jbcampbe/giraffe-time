@@ -37,6 +37,9 @@ Change requests from the designer go into the design doc first, then into code.
 - `src/state/clothes.ts`: clothes catalog (`CLOTHES`: slot, size `'mommy'|'baby'`, art key), `STARTING_CLOTHES`,
   `STARTING_OUTFITS` (both start wearing a hat + bow). State: `giraffes[id].outfit` (slot → item) and
   `inventory.clothes`. Art in `src/entities/clothesArt.ts`; `World` applies outfits to the rig.
+  Five slots: `dress` (a dress *or* a shirt: they share it), `hat`, `shoes`, `necklace`, `bow`; every
+  slot has mommy + baby items (M7). `CLOTHES_UNLOCK_ORDER` lists the not-yet-owned items as matching
+  pairs in the order M8 rewards unlock them (build plan §1).
 - `src/state/bath.ts`: pure bath rules: `isAtBath` (standing in the pond, not in the cart), `bathStep`
   (undress → scrub → rinse → redress), pile reducers (`giraffes[id].bath = { pile, rinsed }`, saved so a
   reload mid-bath keeps the clothes) and the scrub/rinse coverage grid (`BATH_*` in tuning.ts).
@@ -94,6 +97,18 @@ Change requests from the designer go into the design doc first, then into code.
   `setBandage`, `getBooBooWorldPoint`, `lean`. Test hooks: `forceBooBoo`, `doctorStatus`,
   `doctorToolPoint`, `booBooPoint`, `fastForwardBandage`, `holdOffBooBoos` (starts the cooldown so a
   test's slide trips / tree meals never roll a surprise boo-boo).
+- `src/state/dressUp.ts` (M7): pure dress-up rules: `isAtShed` (within `DRESSUP_REACH_PX` of the
+  shed, or riding in the cart parked there), `rackItems` (owned, of that size, not worn and not on a
+  bath pile: racks are derived, not saved), `wearRefusal` / `wearFromRack` (replaces the slot; the old
+  item goes back to its rack), `takeOffToRack`, `unlockClothes`, rack geometry (`rackCellPoint`,
+  `rackGridBounds`). Actions `dressUp/wear`, `dressUp/takeOff`, `clothes/unlock` (M8 can reuse it).
+  No save change. Dress-up meets no need.
+- `src/scenes/activities/DressUp.ts` (M7): the two racks left of the shed (`PLACES[].dressUp.racks`;
+  big-face sign = mommy, small face = baby; each item has a fixed hook), drag kind `'dressUp'`
+  (zones `dressUp:<id>` on giraffes, `rack:<size>`), wrong size = wiggle + head shake + soft
+  `dressUp.nope`. Art in `src/entities/dressUpArt.ts` (racks) and `clothesArt.ts` (`rackArtKey`:
+  shoes hang as a pair). Test hooks: `dressUpStatus`, `rackItemPoint`, `rackPoint`,
+  `dressUpWornPoint`, `unlockClothes`.
 
 ## Time and randomness (game state)
 
