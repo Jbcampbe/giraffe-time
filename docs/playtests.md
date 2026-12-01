@@ -218,6 +218,43 @@ the lid pop and a sparkle. The mute button and the music / sound volumes affect 
   repeats?
 - Does the swing squeak get annoying? It could be softer, or squeak only on the first few swings.
 
+## M9: Art
+
+What changed: everything is still drawn in code (build plan §5.1, option (a)), but now with soft
+gradients, curves and one warm brown outline everywhere, baked once into images. Before/after
+screenshots are in `docs/art/` (`giraffes-before.png` / `giraffes-after.png`, barn and savanna
+before/after, expressions, outfits, needs, playground).
+
+- The giraffes: organic spots (no more circles), a lighter belly and muzzle, darker far legs, a
+  fuzzy mane and fuzzy ossicone tips, a little tuft of hair, leaf-shaped ears with pink insides,
+  big shiny eyes with two catchlights, soft rosy cheeks and a small open smile. Mommy has long
+  lashes. The baby got a much bigger head (wider than her body is tall), huger eyes, a tiny mouth,
+  a short neck and short chunky legs. "Sad" now also shows worried eyebrows, so it reads at a glance;
+  eyes closed are sleepy curves. The neck now flows into the chest with one outline.
+- The clothes follow the new body: the dress has a lace neckline, a waist ribbon and a scalloped,
+  flared skirt; the shirt has a collar where the neck comes out and short sleeves; the hats are
+  straw / flowered / knitted with beads and a pompom; shoes are little sparkly Mary Janes; the
+  necklace has a heart pendant.
+- The world: a sky gradient, a sleepy smiling sun, fluffy clouds, two layers of hills that slide at
+  different speeds, a sandy path with tufts and flowers, a nicer barn (moon sign, flower box), round
+  acacia canopies, a pond with ripples and lily pads, a doctor house with a big red plus, a pink
+  shed with a big bow and a hanger picture, a shinier cart and merry-go-round, new need icons (the
+  sleepy one has two little z's). New home-screen icon: a baby-giraffe face.
+- Speed: the world, the cart and the merry-go-round are pictures now (nothing is redrawn every
+  frame), which should help on an older tablet.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- Is the baby cute enough? Bigger eyes, smaller body, rounder head, anything else?
+- Is mommy clearly "the mommy" (lashes, longer neck)? Should she wear something by default to tell
+  them apart even more?
+- Does "sad" (worried eyebrows + frown) read for a 4-year-old? Too sad?
+- Colors: is anything too pale or too busy (the spots, the sky, the grass)?
+- Any place that doesn't say what it is without words (barn = moon sign, doctor = red plus, shed =
+  bow + hanger)?
+
 ## M10: Grown-up corner & reduce motion
 
 _To be filled by the designer._

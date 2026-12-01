@@ -31,13 +31,13 @@ export function rackBox(id: GiraffeId): { left: number; top: number; right: numb
 
 /** A giraffe face for the rack sign (r = head radius). */
 function face(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number): void {
-  g.fillStyle(0xffcb4c, 1);
+  g.fillStyle(0xffd365, 1);
   g.fillRect(x - r * 0.5, y - r * 1.45, r * 0.16, r * 0.6);
   g.fillRect(x + r * 0.34, y - r * 1.45, r * 0.16, r * 0.6);
-  g.fillStyle(0xc0702c, 1);
+  g.fillStyle(0x96603a, 1);
   g.fillCircle(x - r * 0.42, y - r * 1.5, r * 0.18);
   g.fillCircle(x + r * 0.42, y - r * 1.5, r * 0.18);
-  g.fillStyle(0xffcb4c, 1);
+  g.fillStyle(0xffd365, 1);
   g.fillCircle(x, y, r);
   g.lineStyle(4, OUTLINE, 1);
   g.strokeCircle(x, y, r);

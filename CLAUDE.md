@@ -81,7 +81,7 @@ Change requests from the designer go into the design doc first, then into code.
 - `src/state/world.ts`: pure world geometry (ground band / drop validity, cart seats, edge auto-pan).
 - `src/world/places.ts`: the 6 places (x, width, station, food trees) and start positions; pure data.
   `src/world/namePresets.ts`: preset names + picture ids for the name picker.
-- `src/entities/needIcons.ts`: `NEED_ICON` (need → bubble icon texture key `icon.need.<kind>`) + placeholder art.
+- `src/entities/needIcons.ts`: `NEED_ICON` (need → bubble icon texture key `icon.need.<kind>`) + their art.
 - `src/scenes/activities/Bath.ts`: the pond bath (towel pile, brush, watering can, bubbles); art in
   `src/entities/bathArt.ts` (also the mud layer `Giraffe.setMuddy` shows while 'dirty').
 - `src/scenes/activities/Feeding.ts`: the food basket (savanna, `PLACES[].basket`) and leaf clusters on
@@ -98,7 +98,19 @@ Change requests from the designer go into the design doc first, then into code.
   `swingStatus`, `swingSeatPoint`, `ballStatus`, `ballPoint`, `forceHatTilt`.
 - `src/entities/Draggable.ts`: the shared drag/drop helper (`new Draggable(scene, target, opts)`,
   `registerDropZone(scene, zone)`). `Giraffe.ts` (layered rig, see `giraffeRig.ts` for how to swap in
-  final art), `Cart.ts` (two seats, handle pull).
+  final art), `Cart.ts` (two seats, handle pull; its parts are baked textures, `CART_TEXTURE`).
+- Art (M9): all art is procedural and baked once into textures; the game only draws Images (no live
+  Graphics except drag glows, which show only while dragging). `src/entities/canvasArt.ts`:
+  `bakeCanvas(scene, box, draw)` (canvas 2D → texture; a loaded texture with the same key wins) and
+  path helpers (`outlined` = one outline around overlapping shapes, `clipped`, `softDot`, ...);
+  `bake()` in `giraffeArt.ts` still bakes Phaser Graphics for older props. `artGeometry.ts` (pure,
+  unit-tested): organic spot outlines (`blobPoints`), smooth curves, `layoutSpots`. `giraffeArt.ts`
+  draws the giraffes (`GIRAFFE_PALETTES`, `torsoPath`, `neckExitPoint`): the body texture includes
+  the neck's root and the neck texture is cut where it enters the torso, so dress/shirt layers show
+  below it. The mouth layer's box also covers the eyebrows ('sad' draws worried brows).
+  `worldArt.ts`: sky = a 4 px gradient strip stretched, hills and ground = repeated tiles, one texture
+  per place (each ≤ 2048 px). The merry-go-round is `MerryView` (playgroundArt.ts): a round baked
+  disk rotating inside a squashed container.
 - `src/motion.ts` (M10): reduce motion. `reducedMotion()`, `motion(full, calm)` for one-off moves;
   `installReducedMotion(game)` (main.ts) wraps `TweenManager.add` so `repeat: -1` loops that move
   start paused (a loop that also fades keeps only its fade), and pauses / resumes running ones when
@@ -189,7 +201,8 @@ don't change or remove existing signatures. Scenes push state into a `Giraffe` (
 - `npm run lint`, `npm run typecheck`, `npm test` (Vitest, `tests/unit`)
 - `npm run e2e` (Playwright, `tests/e2e`): builds with `--mode e2e` into `dist-e2e/` (test hooks on via
   `.env.e2e`) and serves it on port 4173 (`E2E_PORT=4180 npm run e2e` to use another). Uses the preinstalled Chromium; do not run `playwright install`.
-- `node scripts/generate-icons.mjs` regenerates the placeholder PWA icons in `public/icons/`.
+- `node scripts/generate-icons.mjs` regenerates the PWA icons in `public/icons/` (a baby-giraffe face as
+  SVG; PNGs rendered with the preinstalled Playwright Chromium).
 
 ## Every milestone ships with
 

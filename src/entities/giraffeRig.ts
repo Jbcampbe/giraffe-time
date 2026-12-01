@@ -5,7 +5,7 @@
  *   Each part is a texture with the key in `PartSpec.key`. Its image must be
  *   (right - left) × (bottom - top) pixels, with the part's pivot at pixel (-left, -top).
  *   Load a PNG/atlas frame under the same key in Preload and `ensureGiraffeTextures` will
- *   skip generating the placeholder for it. Anchors (x, y) can be nudged here if needed.
+ *   skip generating the procedural art for it. Anchors (x, y) can be nudged here if needed.
  *
  * Coordinates:
  *   - "root" parts are relative to the giraffe's origin: the center of its feet on the ground.
@@ -45,7 +45,7 @@ export interface SlotSpec {
   y: number;
 }
 
-/** The numbers the placeholder art is drawn from (and the rig is derived from). */
+/** The numbers the art is drawn from (and the rig is derived from). */
 export interface GiraffeDims {
   legHeight: number;
   legWidth: number;
@@ -86,7 +86,10 @@ export interface GiraffeRig {
     eyesOpen: PartSpec;
     /** Same box and anchor as eyesOpen. */
     eyesClosed: PartSpec;
-    /** One texture per expression, all with the same box and anchor. */
+    /**
+     * One texture per expression, all with the same box and anchor. The anchor is the mouth; the
+     * box also covers the eyebrows above the eyes (only 'sad' draws them).
+     */
     mouth: Record<Expression, PartSpec>;
   };
   slots: Record<OutfitSlot, SlotSpec>;
@@ -99,44 +102,47 @@ export interface GiraffeRig {
 }
 
 export const MOMMY_DIMS: GiraffeDims = {
-  legHeight: 200,
-  legWidth: 32,
-  legXs: [-70, -102, 72, 104],
+  legHeight: 196,
+  legWidth: 34,
+  legXs: [-72, -104, 70, 102],
   bodyWidth: 290,
-  bodyHeight: 145,
-  bodyY: -235,
-  neckBase: { x: 92, y: -262 },
-  neckTop: { x: 122, y: -470 },
-  neckWidth: 64,
-  headWidth: 154,
-  headHeight: 132,
+  bodyHeight: 150,
+  bodyY: -236,
+  neckBase: { x: 94, y: -272 },
+  neckTop: { x: 124, y: -470 },
+  neckWidth: 60,
+  headWidth: 162,
+  headHeight: 142,
   hornHeight: 40,
-  eyeWidth: 30,
-  eyeHeight: 38,
+  eyeWidth: 34,
+  eyeHeight: 42,
   eyeSpacing: 34,
-  earWidth: 58,
+  earWidth: 60,
   earHeight: 30,
 };
 
-/** The baby is smaller, with a relatively bigger head and eyes and shorter legs: extra cute. */
+/**
+ * The baby is smaller, with a much bigger head (about as wide as her body is tall), huge eyes,
+ * a short neck and short chunky legs: extra cute.
+ */
 export const BABY_DIMS: GiraffeDims = {
-  legHeight: 112,
-  legWidth: 26,
-  legXs: [-44, -66, 46, 68],
-  bodyWidth: 190,
-  bodyHeight: 104,
-  bodyY: -148,
-  neckBase: { x: 58, y: -168 },
-  neckTop: { x: 74, y: -292 },
+  legHeight: 104,
+  legWidth: 30,
+  legXs: [-42, -64, 44, 66],
+  bodyWidth: 184,
+  bodyHeight: 112,
+  bodyY: -152,
+  neckBase: { x: 56, y: -180 },
+  neckTop: { x: 74, y: -286 },
   neckWidth: 46,
-  headWidth: 136,
-  headHeight: 120,
+  headWidth: 168,
+  headHeight: 150,
   hornHeight: 26,
-  eyeWidth: 32,
-  eyeHeight: 40,
-  eyeSpacing: 30,
-  earWidth: 46,
-  earHeight: 26,
+  eyeWidth: 40,
+  eyeHeight: 48,
+  eyeSpacing: 34,
+  earWidth: 50,
+  earHeight: 28,
 };
 
 function box(key: string, x: number, y: number, left: number, top: number, right: number, bottom: number): PartSpec {
@@ -156,7 +162,12 @@ export function makeRig(variant: GiraffeVariant, d: GiraffeDims): GiraffeRig {
 
   const eyesBox = (key: string): PartSpec =>
     box(key, 0, -hh * 0.12, -(d.eyeSpacing + d.eyeWidth), -d.eyeHeight, d.eyeSpacing + d.eyeWidth, d.eyeHeight);
-  const mouthBox = (e: Expression): PartSpec => box(k(`mouth.${e}`), 0, hh * 0.5, -30, -18, 30, 18);
+  // The mouth layer also carries the eyebrows (worried brows make 'sad' read at a glance), so its
+  // box reaches up over the eyes; the anchor (the mouth itself) stays the feeding drop point.
+  const mouthY = hh * 0.5;
+  const browTop = -hh * 0.12 - d.eyeHeight / 2 - 30 - mouthY;
+  const mouthHalfW = d.eyeSpacing + d.eyeWidth;
+  const mouthBox = (e: Expression): PartSpec => box(k(`mouth.${e}`), 0, mouthY, -mouthHalfW, browTop, mouthHalfW, 26);
 
   return {
     variant,
@@ -193,7 +204,7 @@ export function makeRig(variant: GiraffeVariant, d: GiraffeDims): GiraffeRig {
       shoes: { parent: 'root', x: 0, y: -8 },
       necklace: { parent: 'root', x: d.neckBase.x + neckDx * 0.28, y: d.neckBase.y + neckDy * 0.28 },
       hat: { parent: 'head', x: 0, y: -hh - 4 },
-      bow: { parent: 'head', x: hw * 0.55, y: -hh * 0.62 },
+      bow: { parent: 'head', x: hw * 0.6, y: -hh * 0.76 },
     },
     bubble: { x: headX + d.headWidth * 0.9, y: headY - hh - d.hornHeight - 120 },
     shadow: { width: d.bodyWidth * 1.15, height: d.bodyWidth * 0.18 },
