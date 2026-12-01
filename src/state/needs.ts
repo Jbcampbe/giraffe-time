@@ -22,6 +22,7 @@ export const ALLOWED_NEEDS: readonly NeedKind[] = [
   'hungry', // M2 feeding
   'dirty', // M3 bath
   'sleepy', // M4 bedtime
+  'bored', // M5 playground
 ];
 
 export type Activity = 'feed' | 'bath' | 'sleep' | 'play' | 'doctor';

@@ -48,6 +48,10 @@ export const SOUNDS = {
   'present.sparkle': { bus: 'sfx', files: [] },
   'ui.switch': { bus: 'sfx', files: [] },
   'ui.tap': { bus: 'sfx', files: [] },
+  /** The ball rolling away after a flick (M5). */
+  'ball.roll': { bus: 'sfx', files: [] },
+  /** The hat-tilt gag: a little "boop" as the giraffe shakes its hat straight (M5). */
+  'play.hatShake': { bus: 'sfx', files: [] },
 } as const satisfies Record<string, SoundDef>;
 
 export type SoundName = keyof typeof SOUNDS;

@@ -205,69 +205,10 @@ function drawPond(g: Phaser.GameObjects.Graphics, place: Place): void {
 }
 
 function drawPlayground(g: Phaser.GameObjects.Graphics, place: Place): void {
-  const x0 = place.x - place.width / 2;
-  // Slide: ladder on the left, slope down to the right.
-  const sx = x0 + 60;
-  const top = BASE_Y - 330;
-  g.lineStyle(12, 0x3d7fd9, 1);
-  g.lineBetween(sx, BASE_Y, sx, top);
-  g.lineBetween(sx + 60, BASE_Y, sx + 60, top);
-  g.lineStyle(8, 0x3d7fd9, 1);
-  for (let y = BASE_Y - 40; y > top; y -= 50) g.lineBetween(sx, y, sx + 60, y);
-  g.fillStyle(0xffd23f, 1);
-  g.fillRect(sx - 10, top - 14, 90, 20);
-  g.fillStyle(0xff7a59, 1);
-  g.fillPoints(
-    [
-      new Phaser.Math.Vector2(sx + 70, top),
-      new Phaser.Math.Vector2(sx + 270, BASE_Y - 30),
-      new Phaser.Math.Vector2(sx + 270, BASE_Y),
-      new Phaser.Math.Vector2(sx + 70, top + 40),
-    ],
-    true,
-  );
-
-  // Swing set: big swing and little swing.
-  const wx = place.x + 60;
-  const wTop = BASE_Y - 360;
-  g.lineStyle(14, 0xb05cd6, 1);
-  g.lineBetween(wx - 160, BASE_Y, wx - 120, wTop);
-  g.lineBetween(wx + 160, BASE_Y, wx + 120, wTop);
-  g.lineBetween(wx - 130, wTop, wx + 130, wTop);
-  g.lineStyle(4, 0x6b4220, 1);
-  g.lineBetween(wx - 90, wTop, wx - 90, BASE_Y - 110);
-  g.lineBetween(wx - 10, wTop, wx - 10, BASE_Y - 110);
-  g.lineBetween(wx + 40, wTop, wx + 40, BASE_Y - 70);
-  g.lineBetween(wx + 90, wTop, wx + 90, BASE_Y - 70);
-  g.fillStyle(0xff5e7e, 1);
-  g.fillRoundedRect(wx - 104, BASE_Y - 114, 108, 18, 8);
-  g.fillStyle(0x4fc3a1, 1);
-  g.fillRoundedRect(wx + 30, BASE_Y - 74, 70, 16, 8);
-
-  // Merry-go-round.
-  const mx = place.x + 330;
-  g.fillStyle(0xffd23f, 1);
-  g.fillTriangle(mx - 110, BASE_Y - 150, mx + 110, BASE_Y - 150, mx, BASE_Y - 230);
-  g.lineStyle(8, 0xe0533d, 1);
-  g.lineBetween(mx, BASE_Y - 150, mx, BASE_Y - 30);
-  g.fillStyle(0xe0533d, 1);
-  g.fillEllipse(mx, BASE_Y - 30, 240, 50);
-  g.fillStyle(0xffffff, 1);
-  g.fillEllipse(mx, BASE_Y - 38, 200, 30);
-
-  // Trampoline and ball in front.
-  const tx = place.x - 150;
-  g.fillStyle(0x3d7fd9, 1);
-  g.fillEllipse(tx, BASE_Y + 40, 220, 50);
-  g.fillStyle(0x2b2b5e, 1);
-  g.fillEllipse(tx, BASE_Y + 36, 180, 32);
-  g.lineStyle(6, 0x3d7fd9, 1);
-  g.lineBetween(tx - 90, BASE_Y + 50, tx - 90, BASE_Y + 75);
-  g.lineBetween(tx + 90, BASE_Y + 50, tx + 90, BASE_Y + 75);
-  g.fillStyle(0xff5e7e, 1);
-  g.fillCircle(place.x + 200, BASE_Y + 50, 30);
-  g.fillStyle(0xffffff, 1);
-  g.fillCircle(place.x + 192, BASE_Y + 42, 9);
+  // The slide, swings, trampoline, merry-go-round and ball are interactive: they are drawn by
+  // src/scenes/activities/Playground.ts (art in src/entities/playgroundArt.ts). Here: a sandy patch.
+  g.fillStyle(0xf3dc9a, 0.55);
+  g.fillEllipse(place.x, BASE_Y + 150, place.width + 80, 240);
 
   // Trees next to the playground (a food source too).
   const size = FOOD_TREE_SIZE.playground;

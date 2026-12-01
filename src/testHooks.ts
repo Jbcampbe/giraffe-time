@@ -13,6 +13,7 @@ import type { BathTool } from './scenes/activities/Bath';
 import type { BedtimeViewStatus } from './scenes/activities/Bedtime';
 import { nightEndsAt } from './state/bedtime';
 import { systemClock } from './state/clock';
+import type { PlayKind, StationId, SwingId } from './state/playground';
 import type { BathStep } from './state/bath';
 import { CLOTHING_SLOTS, type ClothingSlot, type ItemId } from './state/clothes';
 import type { FoodId } from './state/foods';
@@ -110,6 +111,27 @@ export interface GiraffeTestHooks {
   bedtimeSwitchPoint(): Point | null;
   /** Runs a needs tick at the moment the night ends (dawn), so tests don't wait NIGHT_LENGTH_MS. */
   fastForwardNight(): void;
+  // --- M5: playground ---------------------------------------------------------------
+  /** What a giraffe is playing (or null), its progress toward "bored", and the hat-tilt gag. */
+  playgroundStatus(id: GiraffeId): {
+    station: PlayKind | null;
+    plays: number;
+    playMs: number;
+    hatTilted: boolean;
+    hatTilts: number;
+  } | null;
+  /** Page coordinates inside a station's drop zone (let go of a giraffe held by its middle here). */
+  playStationPoint(station: StationId): Point | null;
+  /** A swing's angle (degrees), amplitude and rider. */
+  swingStatus(swing: SwingId): { angle: number; amplitude: number; rider: GiraffeId | null } | null;
+  /** Page coordinates of a swing's seat (tap to push, or drag to pull back). */
+  swingSeatPoint(swing: SwingId): Point | null;
+  /** The ball: world position, whether it rolls, who is fetching it, and its home spot. */
+  ballStatus(): { x: number; y: number; rolling: boolean; nudger: GiraffeId | null; home: Point } | null;
+  /** Page coordinates of the ball. */
+  ballPoint(): Point | null;
+  /** Plays the hat-tilt gag on a giraffe now (if she wears a hat). */
+  forceHatTilt(id: GiraffeId): void;
 }
 
 declare global {
@@ -258,5 +280,21 @@ export function installTestHooks(game: Phaser.Game): void {
       if (!night) return;
       store.dispatch(needsTick({ now: () => nightEndsAt(night), seed: systemClock.seed }));
     },
+    playgroundStatus: (id) => world()?.playground?.status(id) ?? null,
+    playStationPoint(station) {
+      const p = world()?.playground?.stationPoint(station);
+      return p ? worldToPage(p) : null;
+    },
+    swingStatus: (swing) => world()?.playground?.swingStatus(swing) ?? null,
+    swingSeatPoint(swing) {
+      const p = world()?.playground?.swingSeatPoint(swing);
+      return p ? worldToPage(p) : null;
+    },
+    ballStatus: () => world()?.playground?.ballStatus() ?? null,
+    ballPoint() {
+      const b = world()?.playground?.ballStatus();
+      return b ? worldToPage(b) : null;
+    },
+    forceHatTilt: (id) => world()?.playground?.forceHatTilt(id),
   };
 }

@@ -17,6 +17,8 @@
  * - Geometry (world coords): `getMouthWorldPoint`, `getHeadWorldPoint`, `getBodyBounds`, `getLocalHitArea`.
  * - Added in M3: `setMuddy` (mud spots while dirty), `getOutfitWorldPoint(slot)`.
  * - Added in M4: optional `durationMs` on `setEyesClosed` (bedtime's slow eye-close).
+ * - Added in M5: `isHeld`, `shakeHead` (a little no-no shake), `tiltHat` (the hat-tilt gag:
+ *   the hat slides sideways, then a head shake puts it straight), `hatTilted`.
  */
 import Phaser from 'phaser';
 import type { Mood, NeedKind } from '../state/needs';
@@ -80,6 +82,9 @@ export class Giraffe extends Phaser.GameObjects.Container {
   private facing: 1 | -1 = 1;
   private bubbleKey: string | null = null;
   private riding = false;
+  private headSway: Phaser.Tweens.Tween | null = null;
+  private shaking: Phaser.Tweens.TweenChain | null = null;
+  private hatIsTilted = false;
 
   constructor(scene: Phaser.Scene, id: GiraffeId, x: number, y: number) {
     super(scene, x, y);
@@ -520,11 +525,86 @@ export class Giraffe extends Phaser.GameObjects.Container {
     return this;
   }
 
+  // --- Added in M5 (playground) ----------------------------------------------------
+
+  /** True while the player holds the giraffe (between pick-up and drop). */
+  get isHeld(): boolean {
+    return this.held;
+  }
+
+  /** A quick little head shake (side to side); `onDone` runs when the head is still again. */
+  shakeHead(onDone?: () => void): this {
+    this.shaking?.stop();
+    this.headSway?.pause();
+    this.headGroup.setAngle(0);
+    this.shaking = this.scene.tweens.chain({
+      targets: this.headGroup,
+      tweens: [-11, 11, -9, 9, -4, 0].map((angle) => ({ angle, duration: 85, ease: 'Sine.easeInOut' })),
+      onComplete: () => {
+        this.shaking = null;
+        this.headSway?.resume();
+        onDone?.();
+      },
+    });
+    return this;
+  }
+
+  /**
+   * The hat-tilt gag: the hat slides sideways and sits crooked for `holdMs`, then a head shake
+   * puts it straight (`onFixed`). No-op without a hat, or while the hat is already crooked.
+   */
+  tiltHat(holdMs = 700, onFixed?: () => void): this {
+    const hat = this.slotImages.hat;
+    if (!hat.visible || this.hatIsTilted) return this;
+    const rest = this.rig.slots.hat;
+    this.hatIsTilted = true;
+    this.scene.tweens.add({
+      targets: hat,
+      x: rest.x + 34,
+      y: rest.y + 10,
+      angle: 24,
+      duration: 320,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.scene.time.delayedCall(holdMs, () => {
+          if (!this.active) return;
+          this.shakeHead();
+          this.scene.tweens.add({
+            targets: hat,
+            x: rest.x,
+            y: rest.y,
+            angle: 0,
+            duration: 380,
+            delay: 120,
+            ease: 'Back.easeOut',
+            onComplete: () => {
+              this.hatIsTilted = false;
+              onFixed?.();
+            },
+          });
+        });
+      },
+    });
+    return this;
+  }
+
+  /** True while the hat sits crooked (the hat-tilt gag is playing). */
+  get hatTilted(): boolean {
+    return this.hatIsTilted;
+  }
+
   // --- Idle animation ---------------------------------------------------------
 
   private startIdle(): void {
     this.startBreathing();
-    this.scene.tweens.add({
+    this.startHeadSway();
+    this.scheduleBlink();
+    this.scheduleEarFlick();
+  }
+
+  /** The slow side-to-side tilt of the head (paused while the head shakes). */
+  private startHeadSway(): void {
+    this.headSway = this.scene.tweens.add({
       targets: this.headGroup,
       angle: { from: -2.5, to: 2.5 },
       duration: 2400 + Math.random() * 600,
@@ -532,8 +612,6 @@ export class Giraffe extends Phaser.GameObjects.Container {
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
-    this.scheduleBlink();
-    this.scheduleEarFlick();
   }
 
   /** Small bob: a gentle squash from the feet. */

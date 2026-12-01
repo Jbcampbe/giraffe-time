@@ -52,6 +52,16 @@ Change requests from the designer go into the design doc first, then into code.
   `src/entities/bathArt.ts` (also the mud layer `Giraffe.setMuddy` shows while 'dirty').
 - `src/scenes/activities/Feeding.ts`: the food basket (savanna, `PLACES[].basket`) and leaf clusters on
   every food tree; mouth drop zones `mouth:<id>`. `foodArt.ts` holds food/basket art and crunch sounds.
+- `src/state/playground.ts`: pure playground rules (M5): station layout and drop zones (`PLAYGROUND`,
+  `stationAt`, `stationSpot`), who fits which swing (`swingFor`, `canJoin`), when play meets "bored"
+  (`addPlay`, `PLAY_RESOLVE_*` in tuning.ts; resolved with `needs/activityDone 'play'`), swing motion,
+  ball roll/fetch, and `rollHatTilt` (seeded). Nothing is saved: plays are transient, positions use
+  `giraffe/place`.
+- `src/scenes/activities/Playground.ts`: slide, swings, trampoline, merry-go-round, ball and the
+  hat-tilt gag; giraffe drops on `play:<station>` zones are handed over by World's giraffe Draggable
+  (and taps: push the swing / more bounces). Drag kinds `'swing-push'`, `'ball'`. Art in
+  `src/entities/playgroundArt.ts`. Test hooks (M5): `playgroundStatus`, `playStationPoint`,
+  `swingStatus`, `swingSeatPoint`, `ballStatus`, `ballPoint`, `forceHatTilt`.
 - `src/entities/Draggable.ts`: the shared drag/drop helper (`new Draggable(scene, target, opts)`,
   `registerDropZone(scene, zone)`). `Giraffe.ts` (layered rig, see `giraffeRig.ts` for how to swap in
   final art), `Cart.ts` (two seats, handle pull).

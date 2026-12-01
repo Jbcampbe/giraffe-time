@@ -81,3 +81,24 @@ gone. Reload in the middle of the night: it is still night.
 - Changed / asked for:
 - Is 90 s of night right ("a few minutes" in the design doc)? Is it OK that only giraffes inside the
   barn fall asleep? Should the switch stay hidden away from the barn?
+
+## M5: Playground
+
+_To be filled by the designer._
+
+Try: wait for a ball bubble (or, in a dev build, run `__giraffe.forceNeed('mommy', 'bored')`) and
+take the giraffes to the playground. While you hold a giraffe, the places she can play glow. Drop
+her at the top of the slide: "wheee", down she goes, with a bounce at the bottom. Drop her on the
+trampoline: boing, boing (tap her for more bounces). Mommy only fits the big pink swing and the baby
+the little green one: tap the seat (or the giraffe) to push, or pull the seat back and let go
+(squeak, squeak). Both can ride the merry-go-round together (music). Flick the ball (or tap it): it
+rolls away and the nearest giraffe walks over and nudges it back. Any one go (a slide, a trampoline
+go, a ride, a ball nudge, or about 6 seconds of swinging) meets "bored": giggle and heart.
+Sometimes a hat slides sideways while playing and the giraffe shakes her head to put it straight.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- Is one go enough to cure "bored", or should it take two? Are the swings easy to push?
+- Should a giraffe stay on the swing until picked up (now), or hop off by herself?
