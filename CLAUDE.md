@@ -51,8 +51,17 @@ Change requests from the designer go into the design doc first, then into code.
   IndexedDB read keeps that session's writes on localStorage; storage that stays unreadable after
   retries gives `canSave: false` (`disabledAutosave`); an unrecognized save (corrupt / newer version) is
   copied to `BACKUP_KEY` first.
-- `src/audio/sfx.ts`: named sound map (`SOUNDS`), music/sfx buses, mute. Missing assets are no-ops;
-  add files to a sound's `files` array to load it.
+- `src/audio/sfx.ts`: music/sfx buses, mute, `play` / `playMusic` (music that isn't rendered yet
+  starts once it is). Missing sounds are no-ops. The sound map (`SOUNDS`, `SoundName`, `soundKey`)
+  lives in `src/audio/sounds.ts` (re-exported by sfx.ts); add files to a sound's `files` array to
+  load a recording, which wins over the synth (`assets/audio/CREDITS.md`).
+- `src/audio/synth/` (M9): pure DSP, no Phaser / WebAudio (ESLint-enforced): `dsp.ts` (`Mix`: tones,
+  filtered noise, formant `voice`; seamless `wrapped` loops), `recipes.ts` (`RECIPES:
+  Record<SoundName, Recipe>`, per-sound `peak` = volume balance), `music.ts` (original day / night /
+  merry-go-round tunes), `index.ts` (`renderSound`, stepped `startRender`, 22050 Hz, seeded per name).
+  `src/audio/synthBank.ts` registers AudioBuffers in Phaser's audio cache from Preload (effects within
+  a 40 ms budget, first-heard first; the rest and the loops in `synthWorker.ts`, a Web Worker, or
+  main-thread slices without one); WebAudio only. Test hook `soundStatus`.
 - `src/state/world.ts`: pure world geometry (ground band / drop validity, cart seats, edge auto-pan).
 - `src/world/places.ts`: the 6 places (x, width, station, food trees) and start positions; pure data.
   `src/world/namePresets.ts`: preset names + picture ids for the name picker.

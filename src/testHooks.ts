@@ -4,6 +4,8 @@
  * Only installed when import.meta.env.DEV or VITE_TEST_HOOKS=1 (see .env.e2e).
  */
 import type Phaser from 'phaser';
+import { SOUNDS, soundKey, type SoundName } from './audio/sounds';
+import { synthBankStatus } from './audio/synthBank';
 import { app } from './context';
 import { SceneKeys } from './scenes/keys';
 import type { NamePicker } from './scenes/NamePicker';
@@ -176,6 +178,24 @@ export interface GiraffeTestHooks {
   meetNeeds(count: number): void;
   /** No surprise presents for the next few met needs (the count starts again). */
   holdOffPresents(): void;
+
+  // --- M9: sound ----------------------------------------------------------------
+  /** Which sounds are in the audio cache, which loops are still rendering, and the music state. */
+  soundStatus(): SoundStatus;
+}
+
+export interface SoundStatus {
+  /** True when the game plays through WebAudio (the synth needs it). */
+  webAudio: boolean;
+  /** The WebAudio context state ('suspended' until the first tap, then 'running'), if any. */
+  contextState: string | null;
+  registered: SoundName[];
+  missing: SoundName[];
+  pending: SoundName[];
+  effectsRenderMs: number | null;
+  /** Whether background rendering runs in a Web Worker. */
+  worker: boolean;
+  music: { name: SoundName | null; playing: boolean; waiting: boolean };
 }
 
 declare global {
@@ -185,7 +205,7 @@ declare global {
 }
 
 export function installTestHooks(game: Phaser.Game): void {
-  const { store, autosave } = app();
+  const { store, autosave, sfx } = app();
 
   const toPage = ({ x, y }: Point): Point => {
     const rect = game.canvas.getBoundingClientRect();
@@ -216,6 +236,21 @@ export function installTestHooks(game: Phaser.Game): void {
       return toPage(hud.muteButtonCenter);
     },
     flushSave: () => autosave.flush(),
+    soundStatus() {
+      const names = Object.keys(SOUNDS) as SoundName[];
+      const bank = synthBankStatus();
+      const context = (game.sound as unknown as { context?: BaseAudioContext }).context;
+      return {
+        webAudio: context !== undefined,
+        contextState: context?.state ?? null,
+        registered: names.filter((n) => game.cache.audio.exists(soundKey(n))),
+        missing: names.filter((n) => !game.cache.audio.exists(soundKey(n))),
+        pending: bank?.pending ?? [],
+        effectsRenderMs: bank?.effectsRenderMs ?? null,
+        worker: bank?.worker ?? false,
+        music: sfx.musicStatus(),
+      };
+    },
 
     worldToPage,
     cameraScrollX: () => world()?.cameras.main.scrollX ?? 0,

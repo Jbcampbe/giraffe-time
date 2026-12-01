@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { installAudioUnlock, preloadSounds } from '../audio/sfx';
+import { installSynthBank } from '../audio/synthBank';
+import { app } from '../context';
 import { GAME_HEIGHT, GAME_WIDTH } from '../tuning';
 import { SceneKeys } from './keys';
 
@@ -29,6 +31,10 @@ export class Preload extends Phaser.Scene {
 
   create(): void {
     installAudioUnlock(this.sound);
+    // Every sound without a loaded file is synthesized: effects now, the long loops in the background.
+    const { sfx } = app();
+    const bank = installSynthBank(this.sound, this.cache.audio, (name) => sfx.soundReady(name));
+    if (bank) sfx.useBank(bank);
     this.scene.start(SceneKeys.World);
   }
 }
