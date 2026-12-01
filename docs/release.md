@@ -3,6 +3,16 @@
 The game is a static site (`npm run build` → `dist/`) and a PWA: after the first visit it works
 fully offline and can be added to the home screen. It makes no network calls of its own.
 
+## Publish on Vercel
+
+1. In Vercel: **Add New → Project**, import this GitHub repository.
+2. Vercel detects Vite. Keep the defaults: build command `npm run build`, output directory `dist`,
+   install command `npm install` (or `npm ci`). No environment variables are needed.
+3. Deploy. Every push to `main` then publishes the production site, and pull requests get preview links.
+
+The service worker (`sw.js`) must not be cached for long so updates reach tablets; Vercel's default
+for static files (`max-age=0, must-revalidate`) already does that, so no `vercel.json` is needed.
+
 ## Publish on GitHub Pages (free for this public repository)
 
 1. Merge the work into `main`.
