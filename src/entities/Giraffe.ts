@@ -19,6 +19,9 @@
  * - Added in M4: optional `durationMs` on `setEyesClosed` (bedtime's slow eye-close).
  * - Added in M5: `isHeld`, `shakeHead` (a little no-no shake), `tiltHat` (the hat-tilt gag:
  *   the hat slides sideways, then a head shake puts it straight), `hatTilted`.
+ * - Added in M6: `setBooBoo(spot, step)` (the soft boo-boo mark, washed / with ointment),
+ *   `setBandage(spot, fade)`, `booBooShown`, `bandageShown`, `getBooBooWorldPoint(spot)`,
+ *   `lean(angle)` (mommy's kiss).
  */
 import Phaser from 'phaser';
 import type { Mood, NeedKind } from '../state/needs';
@@ -30,6 +33,8 @@ import {
   EAR_FLICK_INTERVAL_MIN_MS,
 } from '../tuning';
 import { ensureMudTexture, mudPart } from './bathArt';
+import type { BooBooSpot, TreatmentStep } from '../state/doctor';
+import { booBooSpotPoint, DOCTOR_TEXTURE, ensureDoctorTextures } from './doctorArt';
 import { ensureGiraffeTextures, partImage, PLACEHOLDER_ICON } from './giraffeArt';
 import { ensureNeedIconTextures, NEED_ICON } from './needIcons';
 import {
@@ -64,6 +69,11 @@ export class Giraffe extends Phaser.GameObjects.Container {
   private readonly slotImages: Record<OutfitSlot, Phaser.GameObjects.Image>;
   private readonly mud: Phaser.GameObjects.Image;
   private muddy = false;
+  private readonly booBooMark: Phaser.GameObjects.Image;
+  private readonly booBooDab: Phaser.GameObjects.Image;
+  private readonly bandageImage: Phaser.GameObjects.Image;
+  private booBoo: { spot: BooBooSpot; step: TreatmentStep } | null = null;
+  private bandage: BooBooSpot | null = null;
   private readonly bubble: Phaser.GameObjects.Container;
   private readonly bubbleIcon: Phaser.GameObjects.Image;
   private readonly nameTag: Phaser.GameObjects.Text;
@@ -108,6 +118,10 @@ export class Giraffe extends Phaser.GameObjects.Container {
     this.mouth = partImage(scene, hp.mouth.happy);
     ensureMudTexture(scene, id);
     this.mud = partImage(scene, mudPart(id)).setVisible(false).setName('mud');
+    ensureDoctorTextures(scene);
+    this.booBooMark = scene.add.image(0, 0, DOCTOR_TEXTURE.mark).setVisible(false).setName('booboo');
+    this.booBooDab = scene.add.image(0, 0, DOCTOR_TEXTURE.dab).setVisible(false).setName('booboo:dab');
+    this.bandageImage = scene.add.image(0, 0, DOCTOR_TEXTURE.bandage).setVisible(false).setName('bandage');
 
     const slot = (s: OutfitSlot): Phaser.GameObjects.Image => {
       const spec = rig.slots[s];
@@ -136,6 +150,9 @@ export class Giraffe extends Phaser.GameObjects.Container {
       this.slotImages.dress,
       this.neck,
       this.mud,
+      this.booBooMark,
+      this.booBooDab,
+      this.bandageImage,
       this.slotImages.necklace,
       this.headGroup,
     ]);
@@ -591,6 +608,112 @@ export class Giraffe extends Phaser.GameObjects.Container {
   /** True while the hat sits crooked (the hat-tilt gag is playing). */
   get hatTilted(): boolean {
     return this.hatIsTilted;
+  }
+
+  // --- Added in M6 (doctor) -------------------------------------------------------
+
+  /**
+   * The boo-boo mark at `spot` (or none). `step` is the treatment step it waits for: a fresh soft
+   * pink mark ('wash'), a paler washed one ('ointment'), or washed with a dab of ointment ('bandage').
+   * A new mark pops in gently; a cleared one fades.
+   */
+  setBooBoo(spot: BooBooSpot | null, step: TreatmentStep = 'wash'): this {
+    const prev = this.booBoo;
+    if (prev?.spot === spot && prev?.step === step) return this;
+    this.scene.tweens.killTweensOf([this.booBooMark, this.booBooDab]);
+    if (spot === null) {
+      this.booBoo = null;
+      this.scene.tweens.add({
+        targets: [this.booBooMark, this.booBooDab],
+        alpha: 0,
+        duration: 300,
+        onComplete: () => {
+          this.booBooMark.setVisible(false);
+          this.booBooDab.setVisible(false);
+        },
+      });
+      return this;
+    }
+    this.booBoo = { spot, step };
+    const p = booBooSpotPoint(this.id, spot);
+    const markScale = p.scale * (p.angle === 90 ? 0.9 : 1);
+    this.booBooMark.setPosition(p.x, p.y).setAngle(p.angle === 90 ? 80 : p.angle).setVisible(true);
+    this.booBooDab.setPosition(p.x, p.y).setScale(p.scale);
+    if (prev?.spot !== spot) {
+      this.booBooMark.setScale(0).setAlpha(1);
+      this.scene.tweens.add({ targets: this.booBooMark, scale: markScale, duration: 360, ease: 'Back.easeOut' });
+    } else {
+      this.booBooMark.setScale(markScale);
+    }
+    const washed = step !== 'wash';
+    this.scene.tweens.add({ targets: this.booBooMark, alpha: washed ? 0.5 : 1, duration: 400 });
+    if (step === 'bandage') {
+      if (!this.booBooDab.visible) {
+        this.booBooDab.setVisible(true).setAlpha(1).setScale(0);
+        this.scene.tweens.add({ targets: this.booBooDab, scale: p.scale, duration: 260, ease: 'Back.easeOut' });
+      }
+    } else {
+      this.booBooDab.setVisible(false);
+    }
+    return this;
+  }
+
+  /** The boo-boo mark shown (spot and step), or null. */
+  get booBooShown(): { spot: BooBooSpot; step: TreatmentStep } | null {
+    return this.booBoo ? { ...this.booBoo } : null;
+  }
+
+  /**
+   * The bandage at `spot` (or none). Putting it on pats it down; taking it off with `fade` lets it
+   * fade away slowly (DOCTOR_BANDAGE_FADE_MS, passed by the scene as `fadeMs`).
+   */
+  setBandage(spot: BooBooSpot | null, fade = false, fadeMs = 1500): this {
+    if (spot === this.bandage) return this;
+    this.bandage = spot;
+    const img = this.bandageImage;
+    this.scene.tweens.killTweensOf(img);
+    if (spot === null) {
+      if (!fade) {
+        img.setVisible(false);
+        return this;
+      }
+      this.scene.tweens.add({ targets: img, alpha: 0, duration: fadeMs, ease: 'Sine.easeIn', onComplete: () => img.setVisible(false) });
+      return this;
+    }
+    const p = booBooSpotPoint(this.id, spot);
+    img.setPosition(p.x, p.y).setAngle(p.angle).setAlpha(1).setVisible(true).setScale(p.scale * 1.25);
+    this.scene.tweens.add({ targets: img, scale: p.scale, duration: 220, ease: 'Back.easeOut' });
+    return this;
+  }
+
+  /** The spot wearing a bandage (while it shows), or null. */
+  get bandageShown(): BooBooSpot | null {
+    return this.bandage;
+  }
+
+  /** World position of a boo-boo spot (where the mark, ointment and bandage go). */
+  getBooBooWorldPoint(spot: BooBooSpot): Phaser.Math.Vector2 {
+    const p = booBooSpotPoint(this.id, spot);
+    const m = this.rigRoot.getWorldTransformMatrix();
+    const out = new Phaser.Math.Vector2();
+    m.transformPoint(p.x, p.y, out);
+    return out;
+  }
+
+  /** Leans the whole giraffe by `angle` degrees and back (e.g. mommy bending down for a kiss). */
+  lean(angle: number, durationMs = 500, onDone?: () => void): this {
+    this.scene.tweens.add({
+      targets: this,
+      angle,
+      duration: durationMs / 2,
+      yoyo: true,
+      ease: 'Sine.easeInOut',
+      onComplete: () => {
+        this.setAngle(0);
+        onDone?.();
+      },
+    });
+    return this;
   }
 
   // --- Idle animation ---------------------------------------------------------

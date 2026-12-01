@@ -39,6 +39,7 @@ test('M5: playground: slide, trampoline, swings, merry-go-round and ball each me
   // Mommy goes to the playground (the cart and the baby stay at home for now).
   await page.evaluate(() => {
     const h = window.__giraffe!;
+    h.holdOffBooBoos(); // a slide trip may bump a knee (M6): not in this test
     const pg = h.placeStation('playground');
     h.placeGiraffe('mommy', pg.x - 60, 960);
     h.centerCameraOn(pg.x);

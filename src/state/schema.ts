@@ -13,11 +13,12 @@ import { createBathState, normalizeBathState, type BathState } from './bath';
 import { normalizeNightState, type NightState } from './bedtime';
 import { normalizeClothes, normalizeOutfit, STARTING_CLOTHES, STARTING_OUTFITS, type ItemId, type Outfit } from './clothes';
 import { EPOCH_ENV, type SaveEnv } from './clock';
+import { createDoctorState, normalizeDoctorState, normalizeLastBooBooAt, reconcileHurt, type DoctorState } from './doctor';
 import { normalizeFoods, STARTING_FOODS, type FoodId } from './foods';
 import { createNeedsState, normalizeNeedsState, type NeedsState } from './needs';
 import { clampCartX, nearestGroundSpot } from './world';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type GiraffeId = 'mommy' | 'baby';
 export const GIRAFFE_IDS: readonly GiraffeId[] = ['mommy', 'baby'];
@@ -31,7 +32,7 @@ export interface Settings {
 }
 
 /**
- * Per-giraffe state. Later milestones add fields here, e.g. boo-boo (M6).
+ * Per-giraffe state. Later milestones add fields here.
  */
 export interface GiraffeState {
   /** null until the player has picked a name. */
@@ -50,6 +51,8 @@ export interface GiraffeState {
   outfit: Outfit;
   /** The bath's clothes pile and whether the giraffe was rinsed since undressing (see bath.ts). */
   bath: BathState;
+  /** The boo-boo being treated and the bandage on (M6, see doctor.ts). */
+  doctor: DoctorState;
 }
 
 /** Things the player owns. Rewards (M8) add to these. */
@@ -73,6 +76,8 @@ export interface GameState {
   inventory: Inventory;
   /** The night (M4, see bedtime.ts): when the lights went off and who sleeps; null by day. */
   night: NightState | null;
+  /** When the last boo-boo happened (M6): at most one per BOOBOO_MIN_INTERVAL_MS. null: never. */
+  lastBooBooAt: number | null;
   // Later: unlock progress and met-need counter (M8).
 }
 
@@ -95,6 +100,7 @@ export function createDefaultState(env: SaveEnv = EPOCH_ENV): GameState {
     cart: { x: START.cartX },
     inventory: { foods: [...STARTING_FOODS], clothes: [...STARTING_CLOTHES] },
     night: null,
+    lastBooBooAt: null,
   };
 }
 
@@ -106,6 +112,7 @@ function defaultGiraffe(id: GiraffeId, env: SaveEnv): GiraffeState {
     needs: createNeedsState(env.now, env.rng),
     outfit: { ...STARTING_OUTFITS[id] },
     bath: createBathState(),
+    doctor: createDoctorState(),
   };
 }
 
@@ -166,6 +173,15 @@ export const MIGRATIONS: MigrationChain = {
   },
   /** v4 → v5 (M4): bedtime. Saves from before the barn had a light switch load in daytime. */
   4: (raw) => ({ ...raw, night: null }),
+  /** v5 → v6 (M6): doctor. No boo-boos or bandages yet, and no boo-boo has happened. */
+  5: (raw) => {
+    const giraffes = isRecord(raw.giraffes) ? raw.giraffes : {};
+    const upgrade = (id: GiraffeId): RawSave => ({
+      ...(isRecord(giraffes[id]) ? giraffes[id] : {}),
+      doctor: createDoctorState(),
+    });
+    return { ...raw, giraffes: { ...giraffes, mommy: upgrade('mommy'), baby: upgrade('baby') }, lastBooBooAt: null };
+  },
 };
 
 function isRecord(value: unknown): value is RawSave {
@@ -233,13 +249,20 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
       typeof pos.x === 'number' && typeof pos.y === 'number'
         ? nearestGroundSpot({ x: pos.x, y: pos.y })
         : { ...defaults.giraffes[id].position };
+    // The mark and the 'hurt' bubble always come together (M6).
+    const { needs, doctor } = reconcileHurt(
+      normalizeNeedsState(g.needs, env.now, env.rng),
+      normalizeDoctorState(g.doctor, env.now),
+      env.now,
+    );
     return {
       name: normalizeName(g.name),
       position,
       inCart: g.inCart === true,
-      needs: normalizeNeedsState(g.needs, env.now, env.rng),
+      needs,
       outfit: outfits[id],
       bath: normalizeBathState(g.bath, id, clothes, taken),
+      doctor,
     };
   };
   const cart = isRecord(raw.cart) ? raw.cart : {};
@@ -258,6 +281,7 @@ function normalize(raw: RawSave, env: SaveEnv): GameState {
     cart: { x: typeof cart.x === 'number' ? clampCartX(cart.x) : defaults.cart.x },
     inventory: { foods: normalizeFoods(inventory.foods), clothes },
     night: normalizeNightState(raw.night, env.now),
+    lastBooBooAt: normalizeLastBooBooAt(raw.lastBooBooAt, env.now),
   };
 }
 

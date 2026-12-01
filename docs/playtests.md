@@ -102,3 +102,28 @@ Sometimes a hat slides sideways while playing and the giraffe shakes her head to
 - Changed / asked for:
 - Is one go enough to cure "bored", or should it take two? Are the swings easy to push?
 - Should a giraffe stay on the swing until picked up (now), or hop off by herself?
+
+## M6: Doctor
+
+_To be filled by the designer._
+
+Try: boo-boos are rare (5% per meal of leaves picked straight off a tree, 10% per slide trip, at most
+one every 10 minutes), so in a dev build run `__giraffe.forceBooBoo('baby', 'frontLeg')`. A soft pink
+mark appears on her knee, she says "ouchie" and shows the bandage bubble. Bring her and mommy to the
+little house with the plus (lift the baby out of the cart): mommy walks over and kisses the baby first
+(a pink heart floats onto the boo-boo). Then the tools bounce one after the other: pick the little
+brush out of the warm bucket and rub the mark until it sparkles clean; drag the bottle onto the mark
+(squeeze, squirt, a mint dab); drag the bandage onto the mark (pat): giggle, heart, bubble gone. The
+bandage stays on for 2 minutes, then fades away. Reload at any step: the mark, the step and the
+bandage are still there.
+
+- Date:
+- Device:
+- Liked:
+- Changed / asked for:
+- Only leaves eaten off a tree count as a "tree-bark meal" (basket food never scratches). Should any
+  meal be able to cause a boo-boo, as the design doc's "(any meal)" might mean?
+- If mommy isn't at the doctor house, the baby is treated without the kiss. Should the doctor wait
+  for mommy (or should she hurry over by herself)?
+- Is 2 minutes the right time for the bandage to stay on? Is the brushing too long or too short?
+- A boo-boo replaces whatever bubble the giraffe had (e.g. hungry). OK, or should it wait its turn?

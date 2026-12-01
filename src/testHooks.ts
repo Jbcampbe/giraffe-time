@@ -11,8 +11,11 @@ import type { Hud } from './scenes/ui/Hud';
 import type { World } from './scenes/World';
 import type { BathTool } from './scenes/activities/Bath';
 import type { BedtimeViewStatus } from './scenes/activities/Bedtime';
+import type { DoctorStatus, DoctorTool } from './scenes/activities/Doctor';
 import { nightEndsAt } from './state/bedtime';
 import { systemClock } from './state/clock';
+import { bandageEndsAt, type BooBooSpot } from './state/doctor';
+import { forceBooBoo, holdOffBooBoos } from './state/doctorActions';
 import type { PlayKind, StationId, SwingId } from './state/playground';
 import type { BathStep } from './state/bath';
 import { CLOTHING_SLOTS, type ClothingSlot, type ItemId } from './state/clothes';
@@ -132,6 +135,19 @@ export interface GiraffeTestHooks {
   ballPoint(): Point | null;
   /** Plays the hat-tilt gag on a giraffe now (if she wears a hat). */
   forceHatTilt(id: GiraffeId): void;
+  // --- M6: doctor ---------------------------------------------------------------------
+  /** Gives a giraffe a boo-boo right now (no dice, no cooldown): the mark + the "ouch" bubble. */
+  forceBooBoo(id: GiraffeId, spot?: BooBooSpot): void;
+  /** The giraffe's treatment as the scene sees it (step ready, rubbing, mommy's kiss, mark, bandage). */
+  doctorStatus(id: GiraffeId): DoctorStatus | null;
+  /** Page coordinates of a doctor tool's resting spot (its working point). */
+  doctorToolPoint(tool: DoctorTool): Point | null;
+  /** Page coordinates of a giraffe's boo-boo (or bandage), or null. */
+  booBooPoint(id: GiraffeId): Point | null;
+  /** No surprise boo-boos for the next 10 minutes (starts the cooldown now). */
+  holdOffBooBoos(): void;
+  /** Runs a needs tick at the moment the giraffe's bandage comes off (so tests don't wait). */
+  fastForwardBandage(id: GiraffeId): void;
 }
 
 declare global {
@@ -296,5 +312,22 @@ export function installTestHooks(game: Phaser.Game): void {
       return b ? worldToPage(b) : null;
     },
     forceHatTilt: (id) => world()?.playground?.forceHatTilt(id),
+
+    forceBooBoo: (id, spot = 'neck') => store.dispatch(forceBooBoo(id, spot)),
+    holdOffBooBoos: () => store.dispatch(holdOffBooBoos()),
+    doctorStatus: (id) => world()?.doctor?.status(id) ?? null,
+    doctorToolPoint(tool) {
+      const p = world()?.doctor?.toolPoint(tool);
+      return p ? worldToPage(p) : null;
+    },
+    booBooPoint(id) {
+      const p = world()?.doctor?.markPoint(id);
+      return p ? worldToPage(p) : null;
+    },
+    fastForwardBandage(id) {
+      const bandage = store.getState().giraffes[id].doctor.bandage;
+      if (!bandage) return;
+      store.dispatch(needsTick({ now: () => bandageEndsAt(bandage), seed: systemClock.seed }));
+    },
   };
 }

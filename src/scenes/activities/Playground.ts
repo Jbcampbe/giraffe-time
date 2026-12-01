@@ -35,6 +35,7 @@ import {
   TRAMPOLINE_BOX,
 } from '../../entities/playgroundArt';
 import { systemClock } from '../../state/clock';
+import { booBooChance } from '../../state/doctorActions';
 import { activityDone } from '../../state/needsActions';
 import {
   addPlay,
@@ -277,6 +278,8 @@ export class Playground {
       this.sessions[id] = null;
       giraffe.setDepth(spot.y).setNameTagVisible(true);
       this.credit(id, { plays: 1 });
+      // A slide trip might end in a bumped knee (M6; doctor.ts rolls the chance, after "bored" is met).
+      if (session.kind === 'slide') app().store.dispatch(booBooChance(id, 'slide'));
     };
     if (Math.hypot(giraffe.x - spot.x, giraffe.y - spot.y) < 4) {
       done();

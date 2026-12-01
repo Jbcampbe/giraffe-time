@@ -40,6 +40,7 @@ export const SOUNDS = {
   'merry.loop': { bus: 'sfx', files: [], loop: true },
   'trampoline.boing': { bus: 'sfx', files: [] },
   'ball.bonk': { bus: 'sfx', files: [] },
+  /** Ointment squeezed onto a boo-boo. */
   'doctor.squirt': { bus: 'sfx', files: [] },
   'doctor.pat': { bus: 'sfx', files: [] },
   'mommy.kiss': { bus: 'sfx', files: [] },
@@ -52,6 +53,14 @@ export const SOUNDS = {
   'ball.roll': { bus: 'sfx', files: [] },
   /** The hat-tilt gag: a little "boop" as the giraffe shakes its hat straight (M5). */
   'play.hatShake': { bus: 'sfx', files: [] },
+  /** A soft little "ouchie" when a boo-boo happens (M6). */
+  'booboo.ouch': { bus: 'sfx', files: [] },
+  /** The soft brush dips into the bucket of warm water (picked up / put back) (M6). */
+  'doctor.dip': { bus: 'sfx', files: [] },
+  /** Gentle brushing over the boo-boo (M6). */
+  'doctor.scrub': { bus: 'sfx', files: [] },
+  /** A little chime: the boo-boo is washed clean (M6). */
+  'doctor.clean': { bus: 'sfx', files: [] },
 } as const satisfies Record<string, SoundDef>;
 
 export type SoundName = keyof typeof SOUNDS;

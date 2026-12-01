@@ -80,6 +80,20 @@ Change requests from the designer go into the design doc first, then into code.
   the night overlay (camera space, swallows taps; HUD stays usable), stars + moon, eyes, lullaby
   (`music.night`). Art in `src/entities/bedtimeArt.ts`. Test hooks: `bedtimeStatus`,
   `bedtimeSwitchPoint`, `fastForwardNight`.
+- `src/state/doctor.ts` (M6): pure boo-boo + treatment rules. `rollBooBoo` (chance per tree-bark meal, i.e.
+  a leaf cluster eaten off a food tree, and per slide trip; global cooldown `lastBooBooAt`; never at night,
+  never while hurt or bandaged), `isAtDoctor` (standing at the doctor house, not in the cart), steps
+  wash → ointment → bandage, `kissWanted` (hurt baby + mommy at the house), `rubStroke`/`isWashed`,
+  `expireBandages` (from `needs/tick`). Saved as `giraffes[id].doctor = { booboo, bandage }` and
+  `state.lastBooBooAt` (SAVE_VERSION 6); `reconcileHurt` keeps the mark and the 'hurt' need together.
+  Actions `doctor/mishap|force|holdOff|washed|ointment|bandage` (creators in `doctorActions.ts`; Feeding and the
+  playground slide dispatch `booBooChance`). `needs/force 'hurt'` also gives a mark.
+- `src/scenes/activities/Doctor.ts` (M6): bucket + soft brush (rub the mark), ointment bottle and bandage
+  (drag onto drop zones `booboo:<id>`, drag kind `'doctor-tool'`), mommy's kiss, steam/suds/sparkles. Art in
+  `src/entities/doctorArt.ts` (mark/dab/bandage spots on the rig: `booBooSpotPoint`); `Giraffe.setBooBoo`,
+  `setBandage`, `getBooBooWorldPoint`, `lean`. Test hooks: `forceBooBoo`, `doctorStatus`,
+  `doctorToolPoint`, `booBooPoint`, `fastForwardBandage`, `holdOffBooBoos` (starts the cooldown so a
+  test's slide trips / tree meals never roll a surprise boo-boo).
 
 ## Time and randomness (game state)
 

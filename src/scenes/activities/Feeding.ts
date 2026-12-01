@@ -11,6 +11,7 @@ import { app } from '../../context';
 import { Draggable, registerDropZone, type HighlightState } from '../../entities/Draggable';
 import type { Giraffe } from '../../entities/Giraffe';
 import type { FoodId } from '../../state/foods';
+import { booBooChance } from '../../state/doctorActions';
 import { activityDone } from '../../state/needsActions';
 import { GIRAFFE_IDS, type GiraffeId } from '../../state/schema';
 import { FOOD_RESPAWN_MS, MOUTH_DROP_RADIUS, NEED_MET_DELAY_MS, TREE_LEAF_REGROW_MS } from '../../tuning';
@@ -18,7 +19,7 @@ import { PLACES } from '../../world/places';
 import { foodTreeLeafSpots } from '../worldArt';
 import { BASKET_BOX, BASKET_RIM_Y, BASKET_TEXTURE, ensureFoodTextures, FOOD_SOUND, FOOD_TEXTURE } from './foodArt';
 
-/** Where a food came from. M6 rolls tree-bark boo-boos for 'tree' meals. */
+/** Where a food came from. A 'tree' meal is a tree-bark meal: a small boo-boo chance (M6). */
 export type FoodSource = 'basket' | 'tree';
 
 /** What a food drag tells drop zones (`DragInfo.data` for kind 'food'). */
@@ -203,6 +204,8 @@ export class Feeding {
         giraffe.celebrate();
       });
     }
+    // Leaves eaten straight off a tree: the bark might scratch (doctor.ts rolls the chance).
+    if (item.source === 'tree') store.dispatch(booBooChance(giraffe.id, 'bark'));
 
     // Grow / pop back.
     this.scene.time.delayedCall(item.source === 'tree' ? TREE_LEAF_REGROW_MS : FOOD_RESPAWN_MS, () => {

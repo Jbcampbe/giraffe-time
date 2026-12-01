@@ -14,6 +14,17 @@
  */
 import { markRinsed, redressFromPile, undressToPile } from './bath';
 import { startNight, switchLightsOn, tickNight } from './bedtime';
+import {
+  applyBandage,
+  DEFAULT_BOOBOO_SPOT,
+  expireBandages,
+  forceBooBoo,
+  markOintment,
+  markWashed,
+  rollBooBoo,
+  type BooBooCause,
+  type BooBooSpot,
+} from './doctor';
 import type { ClothingSlot, ItemId } from './clothes';
 import {
   ACTIVITY_RESOLVES,
@@ -64,7 +75,19 @@ export type Action =
   /** Bedtime: the barn switch turns the lights off; whoever is in the barn sleeps (see bedtime.ts). */
   | { type: 'bedtime/lightsOff'; now: number }
   /** Bedtime: the switch turns the lights back on early (dawn: sleepers' 'sleepy' is met). */
-  | { type: 'bedtime/lightsOn'; now: number; seed: number };
+  | { type: 'bedtime/lightsOn'; now: number; seed: number }
+  /** A risky moment (tree-bark meal, slide trip): maybe a boo-boo, rolled from `seed` (see doctor.ts). */
+  | { type: 'doctor/mishap'; id: GiraffeId; cause: BooBooCause; now: number; seed: number }
+  /** A boo-boo right now at `spot` (dev/test hook; no chance, no cooldown). */
+  | { type: 'doctor/force'; id: GiraffeId; spot: BooBooSpot; now: number }
+  /** Starts the boo-boo cooldown now, as if one just happened (dev/test hook: no surprise boo-boos). */
+  | { type: 'doctor/holdOff'; now: number }
+  /** Treatment step 1 done: the brush washed the mark (only at the doctor). */
+  | { type: 'doctor/washed'; id: GiraffeId }
+  /** Treatment step 2 done: ointment squeezed on (only at the doctor). */
+  | { type: 'doctor/ointment'; id: GiraffeId }
+  /** Treatment step 3: the bandage goes on; the boo-boo is gone and 'hurt' is met. */
+  | { type: 'doctor/bandage'; id: GiraffeId; now: number; seed: number };
 
 export type Listener = (state: GameState, prev: GameState, action: Action) => void;
 
@@ -132,7 +155,8 @@ export function reduce(state: GameState, action: Action): GameState {
     }
     case 'needs/tick': {
       const rng = rngFromSeed(action.seed);
-      let next = tickNight(state, action.now, rng);
+      // Bandages come off after a while (M6), day or night.
+      let next = tickNight(expireBandages(state, action.now), action.now, rng);
       if (next.night) return next; // needs wait until morning
       for (const id of GIRAFFE_IDS) {
         next = withNeeds(next, id, tickNeeds(next.giraffes[id].needs, action.now, rng, { allowed: ALLOWED_NEEDS }));
@@ -146,7 +170,11 @@ export function reduce(state: GameState, action: Action): GameState {
     }
     case 'needs/force': {
       const current = state.giraffes[action.id].needs;
-      if (action.kind === 'hurt') return withNeeds(state, action.id, addHurt(current, action.now));
+      if (action.kind === 'hurt') {
+        // 'hurt' always comes with a mark that can be treated (M6).
+        if (state.giraffes[action.id].doctor.booboo) return withNeeds(state, action.id, addHurt(current, action.now));
+        return forceBooBoo(state, action.id, DEFAULT_BOOBOO_SPOT, action.now);
+      }
       if (current.active === action.kind) return state;
       return withNeeds(state, action.id, { ...current, active: action.kind, activeSince: action.now });
     }
@@ -160,6 +188,18 @@ export function reduce(state: GameState, action: Action): GameState {
       return startNight(state, action.now);
     case 'bedtime/lightsOn':
       return switchLightsOn(state, action.now, rngFromSeed(action.seed));
+    case 'doctor/mishap':
+      return rollBooBoo(state, action.id, action.cause, action.now, rngFromSeed(action.seed));
+    case 'doctor/force':
+      return forceBooBoo(state, action.id, action.spot, action.now);
+    case 'doctor/holdOff':
+      return state.lastBooBooAt === action.now ? state : { ...state, lastBooBooAt: action.now };
+    case 'doctor/washed':
+      return markWashed(state, action.id);
+    case 'doctor/ointment':
+      return markOintment(state, action.id);
+    case 'doctor/bandage':
+      return applyBandage(state, action.id, action.now, rngFromSeed(action.seed));
     default: {
       // Exhaustiveness check: a new Action without a case is a type error here.
       const exhaustive: never = action;

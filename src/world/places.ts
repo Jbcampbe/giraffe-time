@@ -36,6 +36,11 @@ export interface Place {
    * are laid, and the rest spots of the scrub brush and the water can.
    */
   bath?: { pile: { x: number; y: number }; brush: { x: number; y: number }; water: { x: number; y: number } };
+  /**
+   * The doctor's things (doctor house only), in the foreground on a little tray: the bucket of
+   * warm water (the soft brush rests in it), the ointment bottle and the bandage.
+   */
+  doctor?: { bucket: { x: number; y: number }; ointment: { x: number; y: number }; bandage: { x: number; y: number } };
 }
 
 const STATION_Y = Math.round((GROUND_MIN_Y + GROUND_MAX_Y) / 2);
@@ -73,7 +78,19 @@ export const PLACES: readonly Place[] = [
     station: { x: 4350, y: STATION_Y },
     foodTrees: [{ x: 4960 }],
   },
-  { id: 'doctor', activity: 'doctor', x: 5650, width: 520, station: { x: 5650, y: STATION_Y } },
+  {
+    id: 'doctor',
+    activity: 'doctor',
+    x: 5650,
+    width: 520,
+    station: { x: 5650, y: STATION_Y },
+    // Left of the house, clear of a cart parked here (its handle sticks out to the right).
+    doctor: {
+      bucket: { x: 5070, y: GROUND_MAX_Y + 22 },
+      ointment: { x: 5210, y: GROUND_MAX_Y - 140 },
+      bandage: { x: 5340, y: GROUND_MAX_Y - 8 },
+    },
+  },
   { id: 'shed', activity: 'dressup', x: 6550, width: 460, station: { x: 6550, y: STATION_Y } },
 ];
 

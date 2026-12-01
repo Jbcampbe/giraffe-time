@@ -58,6 +58,26 @@ export const BOOBOO_CHANCE_SLIDE_TRIP = 0.1;
 /** At most one boo-boo per 10 minutes. */
 export const BOOBOO_MIN_INTERVAL_MS = 10 * 60_000;
 
+// --- Doctor (M6) --------------------------------------------------------------
+/** Washing is done after the wet brush has rubbed this far (game px) over the mark. */
+export const DOCTOR_WASH_RUB_PX = 700;
+/** The brush washes while its bristles are within this distance of the mark (game px). */
+export const DOCTOR_WASH_RADIUS = 95;
+/** One drag step never counts for more than this (a jump across the screen isn't rubbing). */
+export const DOCTOR_WASH_MAX_STEP_PX = 120;
+/** Ointment and the bandage stick when dropped within this distance of the mark (game px). */
+export const DOCTOR_MARK_DROP_RADIUS = 120;
+/** The bandage stays on this long after the treatment... */
+export const DOCTOR_BANDAGE_STAY_MS = 2 * 60_000;
+/** ...then fades away over this long. */
+export const DOCTOR_BANDAGE_FADE_MS = 1_500;
+/** At most one brush sound this often while rubbing. */
+export const DOCTOR_TOOL_SOUND_MS = 260;
+/** Mommy's kiss (a hurt baby at the doctor, mommy there too): the lean and the flying heart. */
+export const DOCTOR_KISS_MS = 1_100;
+/** Mommy walks over to stand this far beside the baby before the kiss (game px). */
+export const DOCTOR_KISS_GAP_PX = 230;
+
 // --- Bedtime --------------------------------------------------------------
 /** How long the night lasts; the switch can end it early. */
 export const NIGHT_LENGTH_MS = 90_000;

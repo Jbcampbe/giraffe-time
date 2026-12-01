@@ -325,7 +325,7 @@ describe('v4 → v5 migration (bedtime)', () => {
 
   it('keeps everything from v4 and starts in daytime', () => {
     const result = migrate(structuredClone(v4), MIGRATIONS, env);
-    expect(result.version).toBe(5);
+    expect(result.version).toBe(SAVE_VERSION);
     expect(result.night).toBeNull();
     expect(result.settings.muted).toBe(true);
     expect(result.giraffes.mommy).toMatchObject({ name: 'Rosie', outfit: { hat: 'hat.sun.mommy' } });
