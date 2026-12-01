@@ -73,6 +73,10 @@ test('first launch → names → giraffes into cart → pull to the pond → rel
     return window.__giraffe!.worldToPage({ x: m.x, y: 150 });
   });
   await drag(page, mommyGrab, sky);
+  // A tap while she walks must not freeze her halfway (in the sky).
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.giraffe('mommy')!.walking)).toBe(true);
+  const walkingGrab = await page.evaluate(() => window.__giraffe!.giraffeGrabPoint('mommy')!);
+  await page.mouse.click(walkingGrab.x, walkingGrab.y);
   await expect.poll(() => page.evaluate(() => window.__giraffe!.giraffe('mommy')!.walking)).toBe(false);
   const landed = await page.evaluate(() => window.__giraffe!.giraffe('mommy')!);
   expect(landed.y).toBeGreaterThanOrEqual(820);

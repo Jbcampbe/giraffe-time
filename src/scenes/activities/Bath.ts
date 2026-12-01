@@ -303,6 +303,7 @@ export class Bath {
       onDragStart: () => {
         this.scene.tweens.killTweensOf(image);
         tool.hinting = false;
+        tool.returning = false; // grabbed mid-hop home: that tween is gone, its onComplete won't run
         image.setAngle(kind === 'water' ? -24 : 0);
       },
       onDragMove: (ctx) => (kind === 'brush' ? this.scrub(tool, ctx) : this.pour(tool, ctx)),
@@ -462,7 +463,8 @@ export class Bath {
       liftScale: 1,
       liftDepth: null,
       autoPan: true,
-      canDrag: () => !!app().store.getState().giraffes[id].outfit[slot] && this.stepOf(id) === 'undress',
+      // Not while the last drag's item is still flying back on / folding away (h.carried).
+      canDrag: () => !h.carried && !!app().store.getState().giraffes[id].outfit[slot] && this.stepOf(id) === 'undress',
       onDragStart: (ctx) => {
         const item = app().store.getState().giraffes[id].outfit[slot];
         if (!item) return;

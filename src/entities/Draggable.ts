@@ -207,6 +207,9 @@ interface Press {
   startPointer: Phaser.Math.Vector2;
   startX: number;
   startY: number;
+  /** Where a missed drop snaps back to (the start, or where an interrupted snap-back was headed). */
+  restX: number;
+  restY: number;
   startScaleX: number;
   startScaleY: number;
   startDepth: number | undefined;
@@ -221,6 +224,8 @@ interface Press {
 export class Draggable {
   readonly info: DragInfo;
   private press: Press | null = null;
+  /** Destination of a running snap-back tween (so grabbing mid-flight still snaps home). */
+  private snapping: { x: number; y: number; tween: Phaser.Tweens.Tween } | null = null;
   private enabled = true;
   private destroyed = false;
 
@@ -324,12 +329,15 @@ export class Draggable {
     const reg = registry(this.scene);
     if (reg.claimed.has(pointer.id)) return; // another item already took this pointer
     reg.claimed.add(pointer.id);
-    this.scene.tweens.killTweensOf(this.target);
+    // Running tweens (a walk, a hint bounce, a snap-back) are only stopped once a real drag
+    // starts (beginDrag): a plain tap must not freeze an animation halfway.
     this.press = {
       pointer,
       startPointer: this.worldPoint(pointer),
       startX: this.target.x,
       startY: this.target.y,
+      restX: this.target.x,
+      restY: this.target.y,
       startScaleX: this.target.scaleX,
       startScaleY: this.target.scaleY,
       startDepth: this.target.depth,
@@ -401,6 +409,19 @@ export class Draggable {
 
   private beginDrag(press: Press): void {
     press.dragging = true;
+    // Take over from any running tween and pick the item up from where it is now. If it was
+    // still snapping back from a missed drop, a new miss snaps it to that same spot.
+    const snap =
+      this.snapping && this.scene.tweens.getTweensOf(this.target).includes(this.snapping.tween) ? this.snapping : null;
+    this.snapping = null;
+    this.scene.tweens.killTweensOf(this.target);
+    press.startX = this.target.x;
+    press.startY = this.target.y;
+    press.restX = snap?.x ?? press.startX;
+    press.restY = snap?.y ?? press.startY;
+    press.startScaleX = this.target.scaleX;
+    press.startScaleY = this.target.scaleY;
+    press.startDepth = this.target.depth;
     if (this.target.input) this.target.input.cursor = 'grabbing';
     const lift = this.options.liftScale ?? 1.06;
     this.target.setScale(press.startScaleX * lift, press.startScaleY * lift);
@@ -464,12 +485,9 @@ export class Draggable {
   }
 
   private snapBack(press: Press): void {
-    this.scene.tweens.add({
-      targets: this.target,
-      x: press.startX,
-      y: press.startY,
-      duration: SNAP_BACK_MS,
-      ease: 'Back.easeOut',
-    });
+    const x = press.restX;
+    const y = press.restY;
+    const tween = this.scene.tweens.add({ targets: this.target, x, y, duration: SNAP_BACK_MS, ease: 'Back.easeOut' });
+    this.snapping = { x, y, tween };
   }
 }
