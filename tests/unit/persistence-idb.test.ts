@@ -22,8 +22,8 @@ describe('IndexedDB backend (idb-keyval mocked)', () => {
     const backend = createIdbBackend();
     const state = createDefaultState();
     state.settings.muted = true;
-    await saveState(state, backend);
-    expect(idb.get(SAVE_KEY)).toEqual(state);
+    await saveState(state, backend, 1234);
+    expect(idb.get(SAVE_KEY)).toEqual({ ...state, savedAt: 1234 });
     expect(await loadState(backend)).toEqual(state);
   });
 

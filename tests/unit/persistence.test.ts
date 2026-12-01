@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  BACKUP_KEY,
   createFallbackBackend,
+  loadSave,
   createLocalStorageBackend,
   loadState,
   SAVE_KEY,
@@ -65,8 +67,8 @@ describe('localStorage backend', () => {
     const storage = fakeLocalStorage();
     const backend = createLocalStorageBackend(storage);
     const state = createDefaultState();
-    await saveState(state, backend);
-    expect(JSON.parse(storage.items.get(SAVE_KEY)!)).toEqual(state);
+    await saveState(state, backend, 1234);
+    expect(JSON.parse(storage.items.get(SAVE_KEY)!)).toEqual({ ...state, savedAt: 1234 });
     expect(await loadState(backend)).toEqual(state);
   });
 
@@ -123,7 +125,7 @@ describe('startAutosave', () => {
 
     await vi.advanceTimersByTimeAsync(100);
     expect(setSpy).toHaveBeenCalledTimes(1);
-    expect(backend.data.get(SAVE_KEY)).toEqual(store.getState());
+    expect(backend.data.get(SAVE_KEY)).toMatchObject(store.getState());
     expect(store.getState().settings.muted).toBe(true);
   });
 
@@ -166,5 +168,120 @@ describe('default backend in a non-browser environment', () => {
       expect(g.needs.nextNeedAt).toBeGreaterThanOrEqual(before + NEED_INTERVAL_MIN_MS);
       expect(g.needs.nextNeedAt).toBeLessThanOrEqual(Date.now() + NEED_INTERVAL_MAX_MS);
     }
+  });
+});
+
+describe('save-loss guards', () => {
+  it('loads the newer save when the fallback holds a newer copy than the primary', async () => {
+    // One IndexedDB write failed, so the latest save went to localStorage; IndexedDB still has an old one.
+    const primary = memoryBackend();
+    const secondary = memoryBackend();
+    const old = createDefaultState();
+    old.giraffes.baby.name = 'Old';
+    const newer = createDefaultState();
+    newer.giraffes.baby.name = 'New';
+    await saveState(old, primary, 1000);
+    await saveState(newer, secondary, 2000);
+    const loaded = await loadState(createFallbackBackend(primary, secondary), EPOCH_ENV);
+    expect(loaded.giraffes.baby.name).toBe('New');
+  });
+
+  it('still prefers the primary when it is the newer copy', async () => {
+    const primary = memoryBackend();
+    const secondary = memoryBackend();
+    const a = createDefaultState();
+    a.giraffes.baby.name = 'Primary';
+    const b = createDefaultState();
+    b.giraffes.baby.name = 'Secondary';
+    await saveState(b, secondary, 1000);
+    await saveState(a, primary, 2000);
+    expect((await loadState(createFallbackBackend(primary, secondary), EPOCH_ENV)).giraffes.baby.name).toBe(
+      'Primary',
+    );
+  });
+
+  it('after a failed primary read, never writes to the primary for the rest of the session', async () => {
+    const real = createDefaultState();
+    real.giraffes.baby.name = 'Real';
+    const data = new Map<string, unknown>([[SAVE_KEY, { ...real, savedAt: 5 }]]);
+    let failReads = true;
+    const primary: StorageBackend = {
+      get: async (key) => {
+        if (failReads) throw new Error('hiccup');
+        return data.get(key);
+      },
+      set: async (key, value) => {
+        data.set(key, value);
+      },
+    };
+    const secondary = memoryBackend();
+    const backend = createFallbackBackend(primary, secondary);
+    const result = await loadSave(backend, EPOCH_ENV, { retries: 0 });
+    expect(result.state.giraffes.baby.name).not.toBe('Real');
+    await saveState(result.state, backend, 10);
+    // The real save in the primary is untouched; this session went to the fallback.
+    expect((data.get(SAVE_KEY) as { giraffes: { baby: { name: string } } }).giraffes.baby.name).toBe('Real');
+    expect(secondary.data.has(SAVE_KEY)).toBe(true);
+    failReads = false;
+  });
+
+  it('does not allow saving when storage cannot be read at all, after retrying', async () => {
+    const get = vi.fn(() => Promise.reject(new Error('blocked')));
+    const result = await loadSave({ get, set: () => Promise.resolve() }, EPOCH_ENV, { retryDelayMs: 0 });
+    expect(get).toHaveBeenCalledTimes(3);
+    expect(result).toEqual({ state: createDefaultState(), problem: 'unreadable', canSave: false });
+  });
+
+  it('recovers when a retry succeeds', async () => {
+    const state = createDefaultState();
+    state.giraffes.mommy.name = 'Momo';
+    let calls = 0;
+    const backend: StorageBackend = {
+      get: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('hiccup');
+        return { ...state, savedAt: 1 };
+      },
+      set: async () => {},
+    };
+    const result = await loadSave(backend, EPOCH_ENV, { retryDelayMs: 0 });
+    expect(result.problem).toBeNull();
+    expect(result.canSave).toBe(true);
+    expect(result.state.giraffes.mommy.name).toBe('Momo');
+  });
+
+  it('backs up a save it cannot recognize before allowing autosave', async () => {
+    const backend = memoryBackend();
+    const future = { version: 999, giraffes: {} };
+    backend.data.set(SAVE_KEY, future);
+    const result = await loadSave(backend, EPOCH_ENV);
+    expect(result.problem).toBe('unrecognized');
+    expect(result.canSave).toBe(true);
+    expect(backend.data.get(BACKUP_KEY)).toEqual(future);
+  });
+
+  it('backs up corrupt localStorage text', async () => {
+    const storage = fakeLocalStorage();
+    storage.setItem(SAVE_KEY, '{not json');
+    const result = await loadSave(createLocalStorageBackend(storage), EPOCH_ENV);
+    expect(result.problem).toBe('unrecognized');
+    expect(JSON.parse(storage.items.get(BACKUP_KEY)!)).toBe('{not json');
+  });
+
+  it('does not allow saving when the backup of an unrecognized save fails', async () => {
+    const backend: StorageBackend = {
+      get: async () => ({ version: 999 }),
+      set: () => Promise.reject(new Error('full')),
+    };
+    const result = await loadSave(backend, EPOCH_ENV);
+    expect(result).toMatchObject({ problem: 'unrecognized', canSave: false });
+  });
+
+  it('a missing save is not a problem', async () => {
+    expect(await loadSave(memoryBackend(), EPOCH_ENV)).toEqual({
+      state: createDefaultState(),
+      problem: null,
+      canSave: true,
+    });
   });
 });

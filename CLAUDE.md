@@ -44,7 +44,12 @@ Change requests from the designer go into the design doc first, then into code.
   (undress → scrub → rinse → redress), pile reducers (`giraffes[id].bath = { pile, rinsed }`, saved so a
   reload mid-bath keeps the clothes) and the scrub/rinse coverage grid (`BATH_*` in tuning.ts).
 - `src/systems/NeedsDriver.ts`: dispatches `needs/tick` about once a second (`NEED_TICK_MS`).
-- `src/state/persistence.ts`: idb-keyval with localStorage fallback, debounced autosave.
+- `src/state/persistence.ts`: idb-keyval with localStorage fallback, debounced autosave. Saves are
+  stamped `savedAt` and a load reads both stores and takes the newer copy. `loadSave` (used by
+  `main.ts`, with one shared backend) never lets autosave destroy a save it couldn't load: a failed
+  IndexedDB read keeps that session's writes on localStorage; storage that stays unreadable after
+  retries gives `canSave: false` (`disabledAutosave`); an unrecognized save (corrupt / newer version) is
+  copied to `BACKUP_KEY` first.
 - `src/audio/sfx.ts`: named sound map (`SOUNDS`), music/sfx buses, mute. Missing assets are no-ops;
   add files to a sound's `files` array to load it.
 - `src/state/world.ts`: pure world geometry (ground band / drop validity, cart seats, edge auto-pan).

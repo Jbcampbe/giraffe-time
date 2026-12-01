@@ -7,15 +7,20 @@ import { Preload } from './scenes/Preload';
 import { World } from './scenes/World';
 import { Hud } from './scenes/ui/Hud';
 import { installTestHooks } from './testHooks';
-import { loadState, startAutosave } from './state/persistence';
+import { createDefaultBackend, disabledAutosave, loadSave, startAutosave } from './state/persistence';
 import { createStore } from './state/store';
 import { GAME_HEIGHT, GAME_WIDTH } from './tuning';
 
 async function main(): Promise<void> {
   const store = createStore();
-  store.dispatch({ type: 'state/loaded', state: await loadState() });
+  // One backend for load and save: if reading IndexedDB failed, it keeps writes off it.
+  const backend = createDefaultBackend();
+  const loaded = await loadSave(backend);
+  store.dispatch({ type: 'state/loaded', state: loaded.state });
+  if (loaded.problem) console.warn('[giraffe-time] save not loaded:', loaded.problem);
 
-  const autosave = startAutosave(store);
+  // Never autosave over a save we couldn't read: this session just isn't saved.
+  const autosave = loaded.canSave ? startAutosave(store, { backend }) : disabledAutosave();
   // Tablets often kill backgrounded tabs: write pending changes when the page is hidden.
   const flush = (): void => void autosave.flush();
   document.addEventListener('visibilitychange', () => {
