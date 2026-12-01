@@ -24,7 +24,7 @@ import { Draggable, registerDropZone } from '../../entities/Draggable';
 import type { Giraffe } from '../../entities/Giraffe';
 import {
   BALL_BOX,
-  drawMerry,
+  MerryView,
   ensurePlaygroundTextures,
   MAT_BOX,
   PLAY_TEXTURE,
@@ -147,7 +147,7 @@ export class Playground {
   private readonly swings: Record<SwingId, Swing>;
   private readonly ball: Ball;
   private readonly mat: Phaser.GameObjects.Image;
-  private readonly merry: Phaser.GameObjects.Graphics;
+  private readonly merry: MerryView;
   private merryTurn = 0;
   private merryMusic: Phaser.Sound.BaseSound | null = null;
 
@@ -166,8 +166,8 @@ export class Playground {
     image(SWING_FRAME_AT.x, SWING_FRAME_AT.y, PLAY_TEXTURE.swingFrame, SWING_FRAME_BOX).setDepth(SCENERY_DEPTH - 1);
     image(trampoline.mat.x, trampoline.mat.y, PLAY_TEXTURE.trampoline, TRAMPOLINE_BOX).setDepth(trampoline.mat.y - 31);
     this.mat = image(trampoline.mat.x, trampoline.mat.y, PLAY_TEXTURE.mat, MAT_BOX).setDepth(trampoline.mat.y - 30);
-    this.merry = scene.add.graphics().setPosition(merry.center.x, merry.center.y).setDepth(merry.center.y - merry.ry - 10);
-    drawMerry(this.merry, 0);
+    this.merry = new MerryView(scene, merry.center.x, merry.center.y);
+    this.merry.container.setDepth(merry.center.y - merry.ry - 10);
 
     this.swings = { big: this.makeSwing('big'), small: this.makeSwing('small') };
 
@@ -508,7 +508,7 @@ export class Playground {
     const turning = riders.length > 0;
     if (turning) {
       this.merryTurn = (this.merryTurn + (2 * Math.PI * MERRY_TURNS_PER_SECOND * dt) / 1000) % (Math.PI * 2);
-      drawMerry(this.merry, this.merryTurn);
+      this.merry.setTurn(this.merryTurn);
       if (!this.merryMusic) this.merryMusic = app().sfx.play('merry.loop');
     } else if (this.merryMusic) {
       this.merryMusic.stop();

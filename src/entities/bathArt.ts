@@ -1,10 +1,13 @@
 /**
- * Placeholder bath art (M3), baked from Graphics; a loaded texture with the same key wins (M9):
+ * Bath art (M3; the mud layer redrawn with the canvas API in M9), baked once; a loaded texture with
+ * the same key wins:
  * mud spots for a dirty giraffe, soap bubbles, water drops, the scrub brush, the watering can and
  * the towel the clothes pile sits on.
  */
 import type Phaser from 'phaser';
 import type { GiraffeId } from '../state/schema';
+import { blobPoints } from './artGeometry';
+import { bakeCanvas, css, smoothPath, softDot, type Ctx } from './canvasArt';
 import { bake } from './giraffeArt';
 import { GIRAFFE_RIGS, type PartSpec } from './giraffeRig';
 
@@ -36,30 +39,32 @@ export function mudPart(id: GiraffeId): PartSpec {
   };
 }
 
-/** A flat mud splat with a few flecks around it. */
-function blob(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number): void {
-  g.fillStyle(0x9b7048, 0.85);
-  g.fillEllipse(x, y, r * 2.2, r * 1.4);
-  g.fillEllipse(x + r * 0.5, y + r * 0.35, r * 1.2, r * 0.9);
-  g.fillStyle(0xb48558, 0.85);
-  g.fillEllipse(x - r * 0.3, y - r * 0.2, r * 0.9, r * 0.5);
-  g.fillStyle(0x9b7048, 0.85);
+/** An organic mud splat with a lighter wet shine and a few flecks around it (canvas, M9). */
+function blob(ctx: Ctx, x: number, y: number, r: number, seed: number): void {
+  ctx.fillStyle = css(0x8a5a32, 0.9);
+  ctx.fill(smoothPath(blobPoints(x, y, r * 1.1, r * 0.75, seed, { points: 8, wobble: 0.28 })));
+  ctx.fillStyle = css(0xa8743f, 0.9);
+  ctx.fill(smoothPath(blobPoints(x - r * 0.15, y - r * 0.12, r * 0.55, r * 0.35, seed + 1, { points: 6, wobble: 0.2 })));
+  softDot(ctx, x - r * 0.35, y - r * 0.3, r * 0.22, r * 0.12, 0xffffff, 0.35);
+  ctx.fillStyle = css(0x8a5a32, 0.9);
   for (const [dx, dy, fr] of [
-    [-1.5, -0.6, 0.22],
-    [1.45, -0.5, 0.18],
-    [1.2, 0.9, 0.2],
-    [-1.1, 0.85, 0.15],
+    [-1.45, -0.55, 0.2],
+    [1.4, -0.45, 0.16],
+    [1.15, 0.85, 0.18],
   ] as const) {
-    g.fillCircle(x + dx * r, y + dy * r, Math.max(3, fr * r));
+    ctx.beginPath();
+    ctx.arc(x + dx * r, y + dy * r, Math.max(2.5, fr * r), 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
 export function ensureMudTexture(scene: Phaser.Scene, id: GiraffeId): void {
   const part = mudPart(id);
   const d = GIRAFFE_RIGS[id].dims;
-  bake(scene, part, (g) => {
+  bakeCanvas(scene, part, (ctx) => {
     const w = d.bodyWidth / 2;
     const h = d.bodyHeight / 2;
+    let seed = 50;
     for (const [fx, fy, fr] of [
       [-0.55, 0.2, 0.1],
       [-0.1, 0.45, 0.08],
@@ -67,17 +72,18 @@ export function ensureMudTexture(scene: Phaser.Scene, id: GiraffeId): void {
       [0.05, -0.35, 0.06],
       [0.62, 0.45, 0.06],
     ] as const) {
-      blob(g, fx * w, d.bodyY + fy * h, fr * d.bodyWidth);
+      blob(ctx, fx * w, d.bodyY + fy * h, fr * d.bodyWidth, seed++);
     }
     // Splashes on the legs, and one on the neck.
-    blob(g, d.legXs[1], -d.legHeight * 0.35, d.legWidth * 0.4);
-    blob(g, d.legXs[3], -d.legHeight * 0.55, d.legWidth * 0.38);
+    blob(ctx, d.legXs[1], -d.legHeight * 0.35, d.legWidth * 0.4, seed++);
+    blob(ctx, d.legXs[3], -d.legHeight * 0.55, d.legWidth * 0.38, seed++);
     const t = 0.55;
     blob(
-      g,
+      ctx,
       d.neckBase.x + (d.neckTop.x - d.neckBase.x) * t,
       d.neckBase.y + (d.neckTop.y - d.neckBase.y) * t,
       d.neckWidth * 0.26,
+      seed,
     );
   });
 }

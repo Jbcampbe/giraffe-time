@@ -1,7 +1,7 @@
 /**
  * Placeholder playground art (M5), baked from Graphics; a loaded texture with the same key wins
  * (M9): the slide, the swing frame and its two swings (big and little), the trampoline and its
- * mat, and the ball. The merry-go-round's turning platform is drawn live (`drawMerry`).
+ * mat, and the ball. The merry-go-round (`MerryView`) is baked too; turning just moves its images.
  *
  * Each texture is drawn around a pivot (its box's (0, 0)); `boxOrigin` (bathArt.ts) puts that
  * pivot on the image's position. Pivots: the slide's top platform (a rider's feet), the swing
@@ -10,6 +10,7 @@
  */
 import type Phaser from 'phaser';
 import { PLAYGROUND } from '../state/playground';
+import { bakeCanvas, clipped, css, ellipsePath, line, outlined, softDot } from './canvasArt';
 import { bake } from './giraffeArt';
 
 export const PLAY_TEXTURE = {
@@ -181,51 +182,119 @@ export function ensurePlaygroundTextures(scene: Phaser.Scene): void {
 
 const MERRY_COLORS = [0xff5e7e, 0xffd23f, 0x4fc3a1, 0x3d7fd9, 0xb05cd6, 0xff9b3d] as const;
 
+const MERRY_R = PLAYGROUND.merry.rx + 40;
+const MERRY_RY = PLAYGROUND.merry.ry + 16;
+const MERRY_LIFT = 26; // disk top above the ground
+
+export const MERRY_TEXTURE = {
+  base: 'play.merry.base',
+  disk: 'play.merry.disk',
+  bar: 'play.merry.bar',
+  top: 'play.merry.top',
+} as const;
+
+function ensureMerryTextures(scene: Phaser.Scene): void {
+  const R = MERRY_R;
+  const Ry = MERRY_RY;
+  // Shadow and the side of the disk (it doesn't turn visibly).
+  bakeCanvas(scene, { key: MERRY_TEXTURE.base, left: -R - 14, top: -MERRY_LIFT - Ry - 8, right: R + 14, bottom: Ry + 14 }, (ctx) => {
+    softDot(ctx, 0, 6, R + 10, Ry + 5, 0x3f2a14, 0.3);
+    const side = new Path2D();
+    side.ellipse(0, -MERRY_LIFT + 14, R, Ry, 0, 0, Math.PI);
+    side.lineTo(-R, -MERRY_LIFT);
+    side.ellipse(0, -MERRY_LIFT, R, Ry, 0, Math.PI, 0, true);
+    side.closePath();
+    outlined(ctx, side, css(0xb63c2c), OUTLINE, 4);
+  });
+  // The turning top, seen from above (round); the scene squashes it into an ellipse.
+  bakeCanvas(scene, { key: MERRY_TEXTURE.disk, left: -R - 6, top: -R - 6, right: R + 6, bottom: R + 6 }, (ctx) => {
+    const n = MERRY_COLORS.length;
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = css(MERRY_COLORS[i]!);
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, R, (i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    softDot(ctx, -R * 0.3, -R * 0.3, R * 0.5, R * 0.5, 0xffffff, 0.3);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(0, 0, R * 0.16, 0, Math.PI * 2);
+    ctx.fill();
+    line(ctx, OUTLINE, 6, (c) => c.arc(0, 0, R - 1, 0, Math.PI * 2));
+  });
+  // A handle bar (its foot at the bottom middle).
+  bakeCanvas(scene, { key: MERRY_TEXTURE.bar, left: -8, top: -52, right: 8, bottom: 4 }, (ctx) => {
+    const bar = (c: CanvasRenderingContext2D): void => {
+      c.moveTo(0, -2);
+      c.lineTo(0, -44);
+    };
+    line(ctx, OUTLINE, 11, bar);
+    line(ctx, 0xffffff, 6, bar);
+    outlined(ctx, ellipsePath(0, -45, 4, 4), css(0xffd23f), OUTLINE, 2);
+  });
+  // Center pole and a little striped roof.
+  bakeCanvas(scene, { key: MERRY_TEXTURE.top, left: -70, top: -214, right: 70, bottom: -MERRY_LIFT + 4 }, (ctx) => {
+    const pole = (c: CanvasRenderingContext2D): void => {
+      c.moveTo(0, -MERRY_LIFT);
+      c.lineTo(0, -150);
+    };
+    line(ctx, OUTLINE, 16, pole);
+    line(ctx, 0xe0533d, 10, pole);
+    const roof = new Path2D();
+    roof.moveTo(-62, -148);
+    roof.quadraticCurveTo(-20, -170, 0, -204);
+    roof.quadraticCurveTo(20, -170, 62, -148);
+    roof.closePath();
+    outlined(ctx, roof, css(0xffd23f), OUTLINE, 4);
+    clipped(ctx, roof, () => {
+      ctx.fillStyle = css(0xff5e7e);
+      for (const x of [-40, 0, 40]) {
+        ctx.beginPath();
+        ctx.moveTo(0, -210);
+        ctx.lineTo(x - 10, -140);
+        ctx.lineTo(x + 10, -140);
+        ctx.closePath();
+        ctx.fill();
+      }
+    });
+    outlined(ctx, ellipsePath(0, -208, 7, 7), css(0xff5e7e), OUTLINE, 2);
+    for (let i = 0; i < 5; i++) outlined(ctx, ellipsePath(-48 + i * 24, -148, 8, 6), css(0xffffff), OUTLINE, 2);
+  });
+}
+
 /**
  * The merry-go-round seen from the side: a low turning disk with colored wedges and handle bars
  * (their positions follow `turn`, in radians), and a center pole with a little striped roof.
- * Drawn around its center on the ground.
+ * Placed around its center on the ground. Everything is baked once; turning only moves Images
+ * (the round top rotates inside a container squashed into an ellipse).
  */
-export function drawMerry(g: Phaser.GameObjects.Graphics, turn: number): void {
-  const { rx, ry } = PLAYGROUND.merry;
-  const R = rx + 40;
-  const Ry = ry + 16;
-  const lift = 26; // disk top above the ground
-  g.clear();
-  g.fillStyle(0x000000, 0.15);
-  g.fillEllipse(0, 6, R * 2 + 20, Ry * 2 + 10);
-  // Side of the disk.
-  g.fillStyle(0xb63c2c, 1);
-  g.fillEllipse(0, -lift + 14, R * 2, Ry * 2);
-  g.fillRect(-R, -lift, R * 2, 14);
-  // Top: wedges.
-  const n = MERRY_COLORS.length;
-  for (let i = 0; i < n; i++) {
-    const a0 = turn + (i / n) * Math.PI * 2;
-    const a1 = turn + ((i + 1) / n) * Math.PI * 2;
-    const pts: { x: number; y: number }[] = [{ x: 0, y: -lift }];
-    for (let k = 0; k <= 8; k++) {
-      const a = a0 + ((a1 - a0) * k) / 8;
-      pts.push({ x: Math.cos(a) * R, y: -lift + Math.sin(a) * Ry });
-    }
-    g.fillStyle(MERRY_COLORS[i]!, 1);
-    g.fillPoints(pts as Phaser.Math.Vector2[], true);
+export class MerryView {
+  readonly container: Phaser.GameObjects.Container;
+  private readonly disk: Phaser.GameObjects.Image;
+  private readonly bars: Phaser.GameObjects.Image[];
+
+  constructor(scene: Phaser.Scene, x: number, y: number) {
+    ensureMerryTextures(scene);
+    const base = scene.add.image(0, 0, MERRY_TEXTURE.base).setOrigin(
+      (MERRY_R + 14) / (2 * MERRY_R + 28),
+      (MERRY_LIFT + MERRY_RY + 8) / (MERRY_LIFT + 2 * MERRY_RY + 22),
+    );
+    this.disk = scene.add.image(0, 0, MERRY_TEXTURE.disk);
+    const holder = scene.add.container(0, -MERRY_LIFT, [this.disk]).setScale(1, MERRY_RY / MERRY_R);
+    this.bars = MERRY_COLORS.map(() => scene.add.image(0, 0, MERRY_TEXTURE.bar).setOrigin(0.5, 52 / 56));
+    const top = scene.add.image(0, 0, MERRY_TEXTURE.top).setOrigin(70 / 140, 214 / (214 - MERRY_LIFT + 4));
+    this.container = scene.add.container(x, y, [base, holder, ...this.bars, top]);
+    this.setTurn(0);
   }
-  g.lineStyle(5, OUTLINE, 1);
-  g.strokeEllipse(0, -lift, R * 2, Ry * 2);
-  // Handle bars at the wedge edges (back ones first would be hidden by riders anyway).
-  g.lineStyle(7, 0xffffff, 1);
-  for (let i = 0; i < n; i++) {
-    const a = turn + (i / n) * Math.PI * 2;
-    const x = Math.cos(a) * R * 0.8;
-    const y = -lift + Math.sin(a) * Ry * 0.8;
-    g.lineBetween(x, y, x, y - 46);
+
+  setTurn(turn: number): void {
+    this.disk.setRotation(turn);
+    const n = this.bars.length;
+    this.bars.forEach((bar, i) => {
+      const a = turn + (i / n) * Math.PI * 2;
+      bar.setPosition(Math.cos(a) * MERRY_R * 0.8, -MERRY_LIFT + Math.sin(a) * MERRY_RY * 0.8);
+    });
   }
-  // Center pole and roof.
-  g.lineStyle(12, 0xe0533d, 1);
-  g.lineBetween(0, -lift, 0, -150);
-  g.fillStyle(0xffd23f, 1);
-  g.fillTriangle(-60, -150, 60, -150, 0, -200);
-  g.lineStyle(4, OUTLINE, 1);
-  g.strokeTriangle(-60, -150, 60, -150, 0, -200);
 }

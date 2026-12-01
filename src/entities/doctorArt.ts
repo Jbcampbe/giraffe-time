@@ -42,7 +42,8 @@ export function booBooSpotPoint(id: GiraffeId, spot: BooBooSpot): { x: number; y
   const size = id === 'baby' ? 0.85 : 1;
   switch (spot) {
     case 'neck': {
-      const t = 0.62;
+      // The middle of the neck that shows between the chest and the chin.
+      const t = id === 'baby' ? 0.5 : 0.56;
       return {
         x: d.neckBase.x + (d.neckTop.x - d.neckBase.x) * t,
         y: d.neckBase.y + (d.neckTop.y - d.neckBase.y) * t,

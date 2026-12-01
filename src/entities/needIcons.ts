@@ -1,13 +1,14 @@
 /**
  * Thought-bubble icons, one per need (zero reading: the picture is the prompt).
- * Placeholder art baked from Graphics; a loaded texture with the same key wins (final art, M9).
+ * Drawn with the canvas API and baked (M9); a loaded texture with the same key wins.
  *
- *   hungry → a leaf   dirty → mud + soap bubbles   sleepy → a bed with a moon
+ *   hungry → a leaf   dirty → mud + soap bubbles   sleepy → a bed with a moon (and two little z's)
  *   bored  → a ball   hurt  → a bandage
  */
 import type Phaser from 'phaser';
 import type { NeedKind } from '../state/needs';
-import { bake } from './giraffeArt';
+import { blobPoints } from './artGeometry';
+import { bakeCanvas, css, ellipsePath, heartPath, line, outlined, roundRectPath, smoothPath, softDot, type Ctx } from './canvasArt';
 
 /** Texture key of each need's bubble icon. Pass to `Giraffe.showBubble`, or use `Giraffe.setNeed`. */
 export const NEED_ICON: Readonly<Record<NeedKind, string>> = {
@@ -21,109 +22,152 @@ export const NEED_ICON: Readonly<Record<NeedKind, string>> = {
 const BOX = { left: -60, top: -60, right: 60, bottom: 60 };
 const OUTLINE = 0x5a3a1c;
 
-function leaf(g: Phaser.GameObjects.Graphics): void {
+function leaf(ctx: Ctx): void {
   // A big, round acacia-style leaf on a short stem, tilted up to the right.
-  g.rotateCanvas(-0.6);
-  g.fillStyle(0x3f8f2f, 1);
-  g.fillEllipse(0, -4, 64, 104);
-  g.fillStyle(0x66c24a, 1);
-  g.fillEllipse(-2, -8, 52, 90);
-  g.lineStyle(5, 0x2f6e22, 1);
-  g.lineBetween(0, 50, 0, -48);
-  g.lineStyle(3, 0x2f6e22, 1);
-  for (const y of [-26, -6, 14]) {
-    g.lineBetween(0, y + 12, -16, y);
-    g.lineBetween(0, y + 12, 16, y);
+  ctx.save();
+  ctx.rotate(0.6);
+  const shape = new Path2D();
+  shape.moveTo(0, 46);
+  shape.bezierCurveTo(-46, 24, -40, -38, 0, -54);
+  shape.bezierCurveTo(40, -38, 46, 24, 0, 46);
+  shape.closePath();
+  const g = ctx.createLinearGradient(-30, 0, 30, 0);
+  g.addColorStop(0, css(0x86dc5e));
+  g.addColorStop(1, css(0x4fa83a));
+  outlined(ctx, shape, g, 0x2f6e22, 4);
+  line(ctx, 0x2f6e22, 4.5, (c) => {
+    c.moveTo(0, 58);
+    c.lineTo(0, -40);
+  });
+  for (const y of [-24, -4, 16]) {
+    line(ctx, 0x2f6e22, 3, (c) => {
+      c.moveTo(0, y + 12);
+      c.quadraticCurveTo(-8, y + 4, -18, y);
+      c.moveTo(0, y + 12);
+      c.quadraticCurveTo(8, y + 4, 18, y);
+    });
   }
-  g.rotateCanvas(0.6);
+  softDot(ctx, -16, -16, 9, 16, 0xffffff, 0.5);
+  ctx.restore();
 }
 
-function dirty(g: Phaser.GameObjects.Graphics): void {
+function dirty(ctx: Ctx): void {
   // A muddy splat with shiny soap bubbles.
-  g.fillStyle(0x8a5a32, 1);
-  g.fillCircle(-8, 18, 34);
-  g.fillCircle(-38, 30, 16);
-  g.fillCircle(24, 34, 18);
-  g.fillCircle(-24, -6, 14);
-  g.fillStyle(0xa8743f, 1);
-  g.fillCircle(-12, 12, 18);
+  const mud = smoothPath(blobPoints(-10, 20, 38, 28, 7, { points: 9, wobble: 0.22 }));
+  ellipsePath(-46, 36, 9, 7, 0, mud);
+  ellipsePath(30, 46, 8, 6, 0, mud);
+  ellipsePath(-34, -12, 7, 7, 0, mud);
+  outlined(ctx, mud, css(0x8a5a32), 0x5a3a1c, 3);
+  ctx.fillStyle = css(0xa8743f);
+  ctx.fill(smoothPath(blobPoints(-16, 14, 20, 12, 3, { points: 7, wobble: 0.2 })));
+  softDot(ctx, -22, 8, 8, 4, 0xffffff, 0.45);
   for (const [x, y, r] of [
-    [30, -24, 24],
-    [-6, -40, 15],
-    [44, 12, 12],
+    [28, -20, 24],
+    [-4, -40, 14],
+    [46, 16, 12],
   ] as const) {
-    g.fillStyle(0xd9f2ff, 0.95);
-    g.fillCircle(x, y, r);
-    g.lineStyle(4, 0x6fb6e0, 1);
-    g.strokeCircle(x, y, r);
-    g.fillStyle(0xffffff, 1);
-    g.fillCircle(x - r * 0.35, y - r * 0.35, r * 0.28);
+    const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, 1, x, y, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.95)');
+    g.addColorStop(1, css(0xc9ecff, 0.95));
+    outlined(ctx, ellipsePath(x, y, r, r), g, 0x4f9fd0, 3);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(x - r * 0.38, y - r * 0.38, r * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = css(0xffb3d9, 0.6);
+    ctx.beginPath();
+    ctx.arc(x + r * 0.35, y + r * 0.35, r * 0.18, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
-function sleepy(g: Phaser.GameObjects.Graphics): void {
-  // A little bed with a pillow and a blanket, and a moon above it.
-  g.fillStyle(0xffd23f, 1);
-  g.fillCircle(30, -34, 22);
-  g.fillStyle(0xffffff, 1);
-  g.fillCircle(40, -42, 20); // bite out of the moon (the bubble is white)
-  g.fillStyle(0x8a5a32, 1);
-  g.fillRoundedRect(-56, -6, 14, 60, 6); // headboard
-  g.fillRoundedRect(44, 22, 12, 32, 5); // foot post
-  g.fillRect(-48, 30, 98, 12); // frame
-  g.fillStyle(0xffffff, 1);
-  g.fillRoundedRect(-44, 4, 34, 24, 10); // pillow
-  g.lineStyle(3, 0x9cc4dc, 1);
-  g.strokeRoundedRect(-44, 4, 34, 24, 10);
-  g.fillStyle(0x6fa8ff, 1);
-  g.fillRoundedRect(-14, 10, 64, 24, { tl: 12, tr: 6, bl: 2, br: 2 }); // blanket
-  g.fillStyle(0xffffff, 0.8);
-  g.fillCircle(4, 20, 4);
-  g.fillCircle(24, 22, 4);
+function sleepy(ctx: Ctx): void {
+  // A little bed with a pillow and a blanket, a moon and two little z's above it.
+  // The moon: a yellow disk with a bite of the (white) bubble taken out of it.
+  outlined(ctx, ellipsePath(26, -30, 21, 21), css(0xffd23f), 0xc99a1a, 2.5);
+  ctx.fillStyle = '#ffffff';
+  ctx.fill(ellipsePath(37, -39, 18, 18));
+  for (const [x, y, s] of [
+    [-30, -26, 1],
+    [-8, -46, 0.7],
+  ] as const) {
+    line(ctx, 0x6fa8ff, 5 * s, (c) => {
+      c.moveTo(x - 8 * s, y - 8 * s);
+      c.lineTo(x + 8 * s, y - 8 * s);
+      c.lineTo(x - 8 * s, y + 8 * s);
+      c.lineTo(x + 8 * s, y + 8 * s);
+    });
+  }
+  const wood = new Path2D();
+  roundRectPath(-56, -4, 16, 60, 6, wood); // headboard
+  roundRectPath(42, 22, 14, 34, 5, wood); // foot post
+  roundRectPath(-50, 30, 102, 14, 4, wood); // frame
+  outlined(ctx, wood, css(0x9a6438), OUTLINE, 2.5);
+  outlined(ctx, roundRectPath(-44, 4, 34, 24, 10), '#ffffff', 0x9cc4dc, 2.5); // pillow
+  outlined(ctx, roundRectPath(-14, 10, 64, 24, 8), css(0x6fa8ff), 0x3f78c8, 2.5); // blanket
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  for (const [x, y] of [
+    [4, 18],
+    [24, 24],
+    [38, 16],
+  ] as const) {
+    ctx.beginPath();
+    ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
-function bored(g: Phaser.GameObjects.Graphics): void {
+function bored(ctx: Ctx): void {
   // A striped beach ball.
-  const r = 50;
-  g.fillStyle(0xffffff, 1);
-  g.fillCircle(0, 0, r);
-  g.fillStyle(0xff5e7e, 1);
-  g.slice(0, 0, r, -Math.PI / 2, -Math.PI / 6, false);
-  g.fillPath();
-  g.fillStyle(0x4aa8ff, 1);
-  g.slice(0, 0, r, Math.PI / 6, Math.PI / 2, false);
-  g.fillPath();
-  g.fillStyle(0xffd23f, 1);
-  g.slice(0, 0, r, (5 * Math.PI) / 6, (7 * Math.PI) / 6, false);
-  g.fillPath();
-  g.lineStyle(5, OUTLINE, 1);
-  g.strokeCircle(0, 0, r);
-  g.fillStyle(0xffffff, 0.9);
-  g.fillEllipse(-18, -22, 22, 14);
+  const r = 48;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  for (const [a0, a1, color] of [
+    [-Math.PI / 2, -Math.PI / 6, 0xff5e7e],
+    [Math.PI / 6, Math.PI / 2, 0x4aa8ff],
+    [(5 * Math.PI) / 6, (7 * Math.PI) / 6, 0xffd23f],
+  ] as const) {
+    ctx.fillStyle = css(color);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, r, a0, a1);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, 0, Math.PI * 2);
+  ctx.fill();
+  line(ctx, OUTLINE, 5, (c) => c.arc(0, 0, r, 0, Math.PI * 2));
+  softDot(ctx, -18, -22, 14, 9, 0xffffff, 0.9);
 }
 
-function hurt(g: Phaser.GameObjects.Graphics): void {
-  // A soft bandage, tilted.
-  g.rotateCanvas(-0.55);
-  g.fillStyle(0xf5c99b, 1);
-  g.fillRoundedRect(-58, -20, 116, 40, 20);
-  g.lineStyle(4, 0xc98a5b, 1);
-  g.strokeRoundedRect(-58, -20, 116, 40, 20);
-  g.fillStyle(0xfbe3c8, 1);
-  g.fillRoundedRect(-20, -16, 40, 32, 8);
-  g.fillStyle(0xd9a77a, 1);
+function hurt(ctx: Ctx): void {
+  // A soft bandage, tilted, with a little heart.
+  ctx.save();
+  ctx.rotate(-0.55);
+  outlined(ctx, roundRectPath(-58, -20, 116, 40, 20), css(0xf5c99b), 0xc98a5b, 3);
+  ctx.fillStyle = css(0xfbe3c8);
+  ctx.fill(roundRectPath(-20, -16, 40, 32, 8));
+  ctx.fillStyle = css(0xd9a77a);
   for (const [x, y] of [
     [-40, -6],
     [-40, 6],
     [40, -6],
     [40, 6],
   ] as const) {
-    g.fillCircle(x, y, 3);
+    ctx.beginPath();
+    ctx.arc(x, y, 3, 0, Math.PI * 2);
+    ctx.fill();
   }
-  g.rotateCanvas(0.55);
+  ctx.fillStyle = css(0xff9ec0);
+  ctx.fill(heartPath(0, 0, 20));
+  ctx.restore();
 }
 
-const DRAW: Record<NeedKind, (g: Phaser.GameObjects.Graphics) => void> = {
+const DRAW: Record<NeedKind, (ctx: Ctx) => void> = {
   hungry: leaf,
   dirty,
   sleepy,
@@ -134,6 +178,6 @@ const DRAW: Record<NeedKind, (g: Phaser.GameObjects.Graphics) => void> = {
 /** Bakes every need icon that isn't loaded yet. Safe to call repeatedly. */
 export function ensureNeedIconTextures(scene: Phaser.Scene): void {
   for (const kind of Object.keys(NEED_ICON) as NeedKind[]) {
-    bake(scene, { key: NEED_ICON[kind], ...BOX }, DRAW[kind]);
+    bakeCanvas(scene, { key: NEED_ICON[kind], ...BOX }, DRAW[kind]);
   }
 }
