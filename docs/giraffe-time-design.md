@@ -34,6 +34,7 @@ One big cartoon world with these places:
 
 ### Bath time (pond)
 1. The player **takes the clothes off, folds them, and lays them in the corner**.
+   (Playtest: brushing a giraffe that still has clothes on pops them off onto the corner pile, so the brush never seems to do nothing.)
 2. Scrub with a **scrub brush** to make bubbles.
 3. **Splash water** to rinse.
 4. The player puts the clothes back on afterward.

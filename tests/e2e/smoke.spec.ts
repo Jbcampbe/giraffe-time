@@ -208,6 +208,37 @@ async function stroke(page: Page, from: Pt, points: Pt[], done: () => Promise<bo
   await page.mouse.up();
 }
 
+test('M3 playtest fix: brushing a dressed giraffe pops her clothes onto the towel, then scrubs', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto('./');
+  await page.waitForFunction(() => window.__giraffe?.isNamePickerOpen() === true);
+  const rose = await page.evaluate(() => window.__giraffe!.nameTilePoint('mommy', 1)!);
+  await page.mouse.click(rose.x, rose.y);
+  await page.locator('input[data-giraffe="baby"]').fill('Dot');
+  const confirm = await page.evaluate(() => window.__giraffe!.nameConfirmPoint()!);
+  await page.mouse.click(confirm.x, confirm.y);
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.isNamePickerOpen())).toBe(false);
+
+  await page.evaluate(() => {
+    const h = window.__giraffe!;
+    const pond = h.placeStation('pond');
+    h.placeGiraffe('mommy', pond.x, pond.y);
+    h.centerCameraOn(pond.x);
+  });
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.bathStatus('mommy'))).toMatchObject({ atBath: true, step: 'undress' });
+
+  // Straight in with the brush, hat and bow still on: they fly to the towel and the bubbles start.
+  const brush = await page.evaluate(() => window.__giraffe!.bathToolPoint('brush')!);
+  const path = (await page.evaluate(() => window.__giraffe!.bathStrokePath('mommy'))).filter((_, i) => i % 2 === 0);
+  await stroke(page, brush, [...path, ...path], async () => (await page.evaluate(() => window.__giraffe!.bathStatus('mommy')!.scrubbed)));
+  expect(await page.evaluate(() => window.__giraffe!.getState().giraffes.mommy)).toMatchObject({
+    outfit: {},
+    bath: { pile: expect.arrayContaining(['hat.sun.mommy', 'bow.pink.mommy']), rinsed: false },
+  });
+  await expect.poll(() => page.evaluate(() => window.__giraffe!.pileItemPoint('hat.sun.mommy'))).not.toBeNull();
+  expect(await page.evaluate(() => window.__giraffe!.bathStatus('mommy'))).toMatchObject({ scrubbed: true, step: 'rinse' });
+});
+
 test('M3: dirty mommy at the pond → undress → scrub → rinse → need met → re-dress → reload keeps outfit', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto('./');

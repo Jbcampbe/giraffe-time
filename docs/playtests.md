@@ -294,3 +294,10 @@ game pauses and dims behind it. This is the only screen with words:
 - With reduce motion on, is anything still too busy (the slide, swings and merry-go-round move as
   before, since that movement is the play itself)?
 - The version shows as "v0.0.0" until we pick a release number (package.json).
+
+## Playtest fix: the bath brush seemed to do nothing
+
+At the pond, the brush only worked once the hat and bow had been dragged off, and the only hint was a
+small sparkle. Now the brush bounces right away, and brushing a giraffe that is still dressed pops her
+clothes onto the towel and starts the bubbles. (The bucket and soft brush at the doctor house are for
+boo-boos only: they do nothing until a giraffe has a scratch.)

@@ -6,7 +6,8 @@
  * its own bath. A giraffe riding in the cart has to be lifted out first.
  *
  *  1. Undress: drag a worn item off (dropped on the towel, or anywhere away from the giraffe):
- *     it folds and lands on the towel pile in the corner (`bath/undress`).
+ *     it folds and lands on the towel pile in the corner (`bath/undress`). Brushing a giraffe that
+ *     is still dressed pops everything off onto the towel at once (playtest: the brush seemed dead).
  *  2. Scrub: drag the brush over the body; bubbles appear (coverage grid, BATH_SCRUB_COVERAGE).
  *  3. Rinse: drag the watering can over the body; bubbles wash off. When (nearly) all are gone:
  *     `bath/rinsed` + `activityDone(id, 'bath')` (clears 'dirty': giggle + heart).
@@ -263,7 +264,8 @@ export class Bath {
     const steps = GIRAFFE_IDS.map((id) => this.stepOf(id, state));
     for (const tool of this.tools) {
       if (tool.draggable.isDragging || tool.returning) continue;
-      const want = steps.includes(tool.kind === 'brush' ? 'scrub' : 'rinse');
+      // The brush also bounces while clothes are still on: brushing pops them off.
+      const want = tool.kind === 'brush' ? steps.includes('scrub') || steps.includes('undress') : steps.includes('rinse');
       if (want === tool.hinting) continue;
       tool.hinting = want;
       this.scene.tweens.killTweensOf(tool.image);
@@ -345,6 +347,11 @@ export class Bath {
   }
 
   private scrub(tool: Tool, ctx: DragContext): void {
+    // Brushing a giraffe that still has clothes on pops them off onto the towel first, so the
+    // brush never seems to do nothing (dragging them off by hand still works too).
+    for (const id of GIRAFFE_IDS) {
+      if (this.stepOf(id) === 'undress' && this.overBody(id, ctx.x, ctx.y)) this.popOffClothes(id);
+    }
     const state = app().store.getState();
     let soaped = 0;
     for (const t of this.toolTargets(ctx)) {
@@ -507,6 +514,24 @@ export class Bath {
     };
     if (!carried) return restore();
     this.scene.tweens.add({ targets: carried, x: p.x, y: p.y, scale: 1, duration: 220, ease: 'Back.easeOut', onComplete: restore });
+  }
+
+  /** Every worn item flies off the giraffe and folds onto the towel (brushed while dressed). */
+  private popOffClothes(id: GiraffeId): void {
+    const giraffe = this.giraffes[id];
+    let popped = false;
+    for (const h of this.handles) {
+      if (h.id !== id || h.carried || h.draggable.isDragging) continue;
+      const item = app().store.getState().giraffes[id].outfit[h.slot];
+      if (!item) continue;
+      const p = giraffe.getOutfitWorldPoint(h.slot);
+      h.sparkle.setVisible(false);
+      h.carried = this.scene.add.image(p.x, p.y, CLOTHES[item].art).setDepth(10_001);
+      giraffe.setOutfitItem(h.slot, null);
+      this.undress(h);
+      popped = true;
+    }
+    if (popped) app().sfx.play('giraffe.pickup');
   }
 
   private undress(h: WornHandle): void {
